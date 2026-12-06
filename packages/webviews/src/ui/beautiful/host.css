@@ -54,6 +54,7 @@
   flex-wrap: wrap;
 }
 .beautiful-ui[data-host] .live-observed-tools button .font-medium { min-width: 0; flex: 1 1 auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.beautiful-ui[data-host] .live-observed-tools button > .truncate { height: auto; min-height: 1.375rem; }
 .beautiful-ui[data-host] .live-observed-tools .truncate { white-space: pre-wrap; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .beautiful-ui[data-host] *, .beautiful-ui[data-host] *::before, .beautiful-ui[data-host] *::after { animation: none !important; transition: none !important; }
 @media (forced-colors: active) {

@@ -111,8 +111,23 @@ try {
   assert.equal(await retainedSummary.evaluate(e => getComputedStyle(e).whiteSpace), 'pre-wrap');
   assert.ok(await page.locator('.live-observed-tools').evaluate(e => e.scrollWidth <= e.clientWidth));
   assert.equal(await page.getByText('Second retained source', { exact: true }).isHidden(), true);
+  const observedTools = page.locator('.live-observed-tools');
+  const observedChip = observedTools.locator('button > .truncate').first();
+  for (const { width, height, fontSize } of [
+    { width: 320, height: 768, fontSize: '13px' },
+    { width: 683, height: 384, fontSize: '26px' },
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(value => document.documentElement.style.setProperty('--vscode-font-size', value), fontSize);
+    assert.ok(await retainedSummary.isVisible());
+    assert.ok(await observedTools.evaluate(e => e.scrollWidth <= e.clientWidth), `Expanded activity overflows at ${width}px with ${fontSize} text`);
+    assert.ok(await observedChip.evaluate(e => e.scrollHeight <= e.clientHeight + 1), `Activity chip clips text at ${fontSize}`);
+  }
+  await page.setViewportSize({ width: 440, height: 768 });
+  await page.evaluate(() => document.documentElement.style.removeProperty('--vscode-font-size'));
   await page.evaluate(state => window.__push(state), fixture);
   record.checks.push('Beautiful tool chips retain separate identities when activity titles repeat');
+  record.checks.push('Expanded activity reflows at 320 px and its chip fits 200% font size');
   await page.getByLabel('Task or follow-up').fill('First line'); await page.getByLabel('Task or follow-up').press('Enter');
   assert.equal(await page.getByLabel('Task or follow-up').inputValue(), 'First line\n');
   assert.equal((await page.evaluate(() => window.__requests)).filter(item => item.type === 'send').length, 0);

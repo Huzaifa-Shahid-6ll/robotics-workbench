@@ -8,7 +8,7 @@
       "path": "packages/webviews/src/ui/beautiful/components/primitives/LoadingState.tsx",
       "upstreamSha256": "eb1bdcddcd2dbdfe1232b3bf3d7dfd0912ef9b6e0fb1a9b095cb423778e8a8d1",
       "sha256": "70ee6f3b2ceb62e9576cb7ad05c772edf0d4ff84fac024f9b2b4b5036c2581a2",
-      "adaptation": "Uses relative imports and isolated animation names. Runs the timer only while elapsed time is shown."
+      "adaptation": "Isolates animation names and runs the timer only when elapsed time is shown. Keeps the presentational timer out of the accessibility tree."
     },
     {
       "upstreamPath": "components/primitives/ThinkingState.tsx",
