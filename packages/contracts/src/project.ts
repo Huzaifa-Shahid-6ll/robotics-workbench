@@ -224,7 +224,7 @@ export const projectParamSchemas = {
   'firmware.upload': object({ buildId: id, artifactId: id, artifactSha256: { type: 'string', pattern: '^[a-f0-9]{64}$' }, deviceId: id,
     expectedDeviceObservationId: id, fqbn: { type: 'string', minLength: 1, maxLength: 256 }, resumeMonitoring: { type: 'boolean' }, hostOptions: object({ verify: { type: 'boolean' }, verbose: { type: 'boolean' } }, ['verify', 'verbose']) },
   ['buildId', 'artifactId', 'artifactSha256', 'deviceId', 'expectedDeviceObservationId', 'fqbn', 'resumeMonitoring']),
-  'serial.capture': object({ deviceId: id, baudRate: { type: 'integer', minimum: 1, maximum: 4000000 }, durationMs: { type: 'integer', minimum: 1000, maximum: 3600000 } }, ['deviceId', 'baudRate', 'durationMs']),
+  'serial.capture': object({ deviceId: id, expectedDeviceObservationId: id, baudRate: { type: 'integer', minimum: 1, maximum: 4000000 }, durationMs: { type: 'integer', minimum: 1000, maximum: 3600000 } }, ['deviceId', 'baudRate', 'durationMs']),
   'standalone.serial': { oneOf: [
     object({ action: { const: 'open' }, sessionId: id, port: { type: 'string', pattern: '^COM[1-9][0-9]{0,5}$' }, baudRate: { type: 'integer', minimum: 1, maximum: 4000000 } }, ['action', 'sessionId', 'port', 'baudRate']),
     object({ action: { enum: ['read', 'close'] }, sessionId: id }, ['action', 'sessionId']),

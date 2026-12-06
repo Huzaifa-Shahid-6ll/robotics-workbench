@@ -130,12 +130,14 @@ export class RoboticsTelemetryBackend implements RoboticsTelemetryService {
       };
       const refreshDevices = async (): Promise<Device[]> => {
         const result = object(await request('device.discover', {}));
-        return array(result.devices, 1024).flatMap(item => {
+        const devices: Device[] = [];
+        for (const item of array(result.devices, 1024)) {
           const d = object(item), o = object(d.observation);
-          if (o.connected !== true || o.identityStatus !== 'identified') return [];
+          if (o.connected !== true || o.identityStatus !== 'identified') continue;
           if (!id(o.deviceId) || !id(o.observationId) || !text(o.transportPath, 256) || !text(d.state, 64)) return invalid();
-          return [{ deviceId: o.deviceId, observationId: o.observationId, port: o.transportPath, state: d.state }];
-        });
+          devices.push({ deviceId: o.deviceId, observationId: o.observationId, port: o.transportPath, state: d.state });
+        }
+        return devices;
       };
       const run = (value: unknown, expected?: string) => {
         const r = object(value);
@@ -183,7 +185,7 @@ export class RoboticsTelemetryBackend implements RoboticsTelemetryService {
           const current = await this.backend.projectBinding();
           if (current.manifest.projectId !== manifest.projectId || current.manifest.projectRevision !== rev)
             return fail('The project changed while checking the target. Refresh Test.');
-          result = await admit('serial.capture', { deviceId, baudRate, durationMs }, 'serial-capture');
+          result = await admit('serial.capture', { deviceId, expectedDeviceObservationId: observationId, baudRate, durationMs }, 'serial-capture');
           break;
         }
         case 'stopCapture': result = parseReceipt(await request('telemetry.stopCapture', { recordingId: input.params.recordingId }, rev), 'serial-capture'); break;

@@ -33,7 +33,7 @@ The Test panel starts bounded capture through `serial.capture`, reads or stops i
 3. Register a frontend `WebSocketConnectionProvider.createProxy<RoboticsTelemetryService>(container, roboticsTelemetryPath)` for the `RoboticsTelemetryService` token. Mount `<RoboticsTelemetryPanel sketchUri={sketch.uri} service={telemetry} />` inside the managed Test activity. Import `./robotics-telemetry.css`. Unmount the panel on activity exit to release its polling.
 4. Verify the packaged `telemetry-worker.cjs` beside the companion JavaScript. The current package script already copies it there. Keep the Arduino monitor, plotter, and output commands available through their existing native paths.
 
-The companion already dispatches these project methods. Capture rechecks the exact selected observation immediately before dispatch. To make that check atomic at capture admission, extend the shared `serial.capture` request with optional `expectedDeviceObservationId`, have `HardwareService.capture` check both that observation and `expectedProjectRevision` before admitting the job, and pass the selected observation from the standalone adapter. Existing callers can continue to use the canonical capture arguments. This shared change belongs to the host and hardware integration owners.
+The parent integration registered the Test activity and scoped RPC in the host. Capture passes the selected observation to the companion. The companion checks the requested revision and observation before admitting a job, and the serial coordinator checks the observation again before opening a handle. The observation field remains optional for existing callers.
 
 The standalone replay increment presents one host-receive channel at a time with a bounded accessible table. Opening an existing derivation requires its ID. Chart controls, a derivation picker, time alignment modes, export, run parameter entry, and physical-evidence judgment remain outside this slice.
 
@@ -43,6 +43,12 @@ The standalone replay increment presents one host-receive channel at a time with
 taskId: TASK-S11
 requirements: [REQ-PROD-04, REQ-HW-03, REQ-HW-07, REQ-HW-08]
 changedFiles:
+  - apps/companion/src/hardware-service.ts
+  - apps/companion/test/hardware-service.test.ts
+  - packages/contracts/src/project.ts
+  - scripts/standalone/stage.mjs
+  - standalone/host/arduino.patch
+  - standalone/host/robotics-widget.tsx
   - standalone/host/robotics-telemetry-protocol.ts
   - standalone/host/robotics-telemetry-backend.ts
   - standalone/host/robotics-telemetry-panel.tsx
@@ -69,11 +75,13 @@ checks:
   - commandOrProcedure: 'git diff --cached --check'
     result: passed
     evidence: The staged implementation and task record passed Git whitespace validation.
+  - commandOrProcedure: 'node --test scripts/standalone/telemetry.test.mjs'
+    result: passed
+    evidence: Parent reran the three service fixtures on Node 24.18.0 and ran the React lifecycle test in a second invocation with the Edge browser channel.
 remainingGates:
-  - Integrate the Test panel, RPC binding and worker into the pinned standalone host.
+  - Verify the staged Test panel, RPC and telemetry worker together in the new packaged host.
   - Verify sustained replay, disk-full handling and packaged keyboard, layout and lifecycle behavior.
   - Verify capture and reconnect on an explicitly authorized real device.
 limitations:
   - The Node 24.18.0 fixture transport injects simulated bytes and disconnect. USB behavior requires native evidence.
-  - The panel verifies the selected device observation before dispatch. Atomic revision and observation fencing at companion admission is pending.
 ```

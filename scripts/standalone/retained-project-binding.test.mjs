@@ -44,17 +44,21 @@ function fixture() {
 
 test('retained recovery uses the current ready binding and does not read a corrupt live manifest', async () => {
   const { backend, requests } = fixture();
-  await backend.requestRecovery(projectId, 'recovery.inspect', {}, undefined, requestId);
+  const binding = backend.recoveryBinding();
+  await backend.requestRecovery(binding, 'recovery.inspect', {}, undefined, requestId);
   assert.deepEqual(requests, [{ schemaVersion: 1, requestId, projectId, method: 'recovery.inspect', params: {} }]);
 });
 
 test('retained recovery refuses another project, an unrelated effect, and scope changes', () => {
   const { backend, locations, requests } = fixture();
-  assert.throws(() => backend.requestRecovery('a-different-project', 'recovery.inspect', {}), /outside the bound/);
-  assert.throws(() => backend.requestRecovery(projectId, 'device.upload', {}), /outside the bound/);
+  const binding = backend.recoveryBinding();
+  assert.throws(() => backend.requestRecovery({ ...binding, projectId: 'a-different-project' }, 'recovery.inspect', {}), /outside the bound/);
+  assert.throws(() => backend.requestRecovery(binding, 'device.upload', {}), /outside the bound/);
+  backend.companion = { ...backend.companion };
+  assert.throws(() => backend.requestRecovery(binding, 'diagnostics.export', {}), /outside the bound/);
   locations.set(data, 'C:\\other-data');
-  assert.throws(() => backend.retainedProjectBinding(), /data path changed/);
+  assert.throws(() => backend.recoveryBinding(), /data path changed/);
   backend.current = { state: 'idle' };
-  assert.throws(() => backend.retainedProjectBinding(), /No managed Workbench project/);
+  assert.equal(backend.recoveryBinding(), undefined);
   assert.equal(requests.length, 0);
 });

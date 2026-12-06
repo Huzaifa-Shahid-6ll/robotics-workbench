@@ -114,9 +114,14 @@ test('managed native display and retained capture share one serial owner and nev
   const device = (await f.hardware.discover())[0].observation;
   const monitor = randomUUID(), plotter = randomUUID();
   const serial = (action: string, sessionId: string, extra = {}) => f.request('standalone.serial', { action, sessionId, ...extra });
+  const captureParams = { deviceId: device.deviceId, expectedDeviceObservationId: device.observationId, baudRate: 9600, durationMs: 60000 };
+  await assert.rejects(f.call(f.request('serial.capture', { ...captureParams, expectedDeviceObservationId: randomUUID() }, 1)), { code: 'TARGET_AMBIGUOUS' });
+  await assert.rejects(f.call(f.request('serial.capture', captureParams, 2)), { code: 'REVISION_CONFLICT' });
+  assert.equal(f.project.store.listOperations(f.project.projectId).some(item => item.kind === 'serial-capture'), false);
+  assert.equal(f.transport.connections.length, 0);
   await f.call(serial('open', monitor, { port: 'COM4', baudRate: 9600 }));
   await f.call(serial('open', plotter, { port: 'COM4', baudRate: 9600 }));
-  const capture = await f.call<OperationReceipt>(f.request('serial.capture', { deviceId: device.deviceId, baudRate: 9600, durationMs: 60000 }));
+  const capture = await f.call<OperationReceipt>(f.request('serial.capture', captureParams, 1));
   await new Promise(resolve => setTimeout(resolve, 40));
   assert.equal(f.transport.connections.length, 1);
   f.transport.emit('COM4', Buffer.from('shared\n'));

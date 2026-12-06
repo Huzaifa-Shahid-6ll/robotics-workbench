@@ -16,6 +16,9 @@ The [setup snapshot](../../standalone/host/robotics-setup.ts) distinguishes a
 configured path, executable presence, and an explicit Arduino toolchain capability
 check. Provider authentication remains unverified. History and receipt inspection
 read the bound companion without starting a worker or scanning for devices.
+The host registers a separate recovery RPC instance per window connection.
+Ready bindings are checked against canonical roots and the current companion
+instance on dispatch. This invalidates earlier approvals across reconnect.
 
 **Native integration:** Stage the recovery protocol in `common/` and both
 backend modules in `node/`. Register `roboticsRecoveryPath` with one
@@ -54,6 +57,11 @@ packaging belong to the integration pass.
 taskId: TASK-S13
 requirements: [REQ-ARCH-03, REQ-ARCH-05, REQ-UX-04]
 changedFiles:
+  - scripts/standalone/stage.mjs
+  - scripts/standalone/companion.test.mjs
+  - scripts/standalone/retained-project-binding.test.mjs
+  - standalone/host/robotics-backend.ts
+  - standalone/host/robotics-protocol.ts
   - standalone/host/robotics-recovery-protocol.ts
   - standalone/host/robotics-recovery-backend.ts
   - standalone/host/robotics-setup.ts
@@ -69,6 +77,9 @@ checks:
   - commandOrProcedure: Integrated suite, native restart and fault journeys, native settings and keyboard checks
     result: not-run
     evidence: "The fixture run was scoped to the software boundary. Native package and integrated checks belong to the parent integration pass."
+  - commandOrProcedure: node --test scripts/standalone/recovery.test.mjs scripts/standalone/retained-project-binding.test.mjs
+    result: passed
+    evidence: Eight parent fixtures passed, including refusal of a stale companion instance, replacement data path and unrelated hardware effect.
 remainingGates:
   - Wire native routes and WB23–WB27, including the existing project onboarding and archive and restore flows.
   - Verify native restarts, stale and corrupt manifests, pending drafts, busy port and storage or worker failures.

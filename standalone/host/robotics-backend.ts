@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { ConnectionHandler, JsonRpcConnectionHandler } from '@theia/core';
 import { BackendApplicationContribution } from '@theia/core/lib/node/backend-application';
 import { interfaces, injectable } from '@theia/core/shared/inversify';
@@ -13,10 +14,15 @@ import {
 } from '../common/robotics-protocol';
 import { RoboticsEngineeringService, roboticsEngineeringPath } from '../common/robotics-engineering-protocol';
 import { RoboticsEngineeringBackend } from './robotics-engineering-backend';
+import { RoboticsRecoveryService, roboticsRecoveryPath } from '../common/robotics-recovery-protocol';
+import { RoboticsRecoveryBackend, type RecoveryBinding, type RecoveryMethod } from './robotics-recovery-backend';
 
 type EngineeringContract = 'cad' | 'kicad' | 'sheet' | 'excerpt';
-type RecoveryContract = 'snapshot' | 'diagnosticPreview' | 'diagnosticExport';
-const recoveryMethods = new Set(['recovery.inspect', 'project.export', 'project.restore', 'diagnostics.preview', 'diagnostics.export']);
+type RecoveryContract = 'snapshot' | 'receipt' | 'diagnosticPreview' | 'diagnosticExport';
+const recoveryMethods = new Set<RecoveryMethod>([
+  'recovery.inspect', 'operation.get', 'device.discover', 'device.reconcile',
+  'toolchain.inspect', 'diagnostics.preview', 'diagnostics.export',
+]);
 
 type Companion = {
   start(): Promise<Extract<RoboticsStatus, { state: 'ready' }>>;
@@ -104,16 +110,19 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
     return this.sendProjectRequest(manifest.projectId, method, params, expectedProjectRevision, requestId);
   }
 
-  retainedProjectBinding(): { projectRoot: string; dataRoot: string; projectId: string } {
+  recoveryBinding(): RecoveryBinding | undefined {
+    if (this.current.state !== 'ready' || !this.binding || !this.companion) return undefined;
     const { projectRoot, dataRoot, projectId } = this.requireActiveBinding();
-    return { projectRoot, dataRoot, projectId };
+    return { projectRoot, dataRoot, projectId, instance: this.companion };
   }
 
-  requestRecovery(projectId: string, method: string, params: Record<string, unknown>, expectedProjectRevision?: number, requestId: string = randomUUID()): Promise<unknown> {
-    if (!recoveryMethods.has(method) || this.retainedProjectBinding().projectId !== projectId) {
+  requestRecovery(binding: RecoveryBinding, method: RecoveryMethod, params: Record<string, unknown>, expectedProjectRevision?: number, requestId: string = randomUUID()): Promise<unknown> {
+    const current = this.recoveryBinding();
+    if (!recoveryMethods.has(method) || !current || current.instance !== binding.instance ||
+      current.projectId !== binding.projectId || current.projectRoot !== binding.projectRoot || current.dataRoot !== binding.dataRoot) {
       throw new Error('Recovery request is outside the bound Workbench project.');
     }
-    return this.sendProjectRequest(projectId, method, params, expectedProjectRevision, requestId);
+    return this.sendProjectRequest(current.projectId, method, params, expectedProjectRevision, requestId);
   }
 
   private requireActiveBinding(): NonNullable<RoboticsBackend['binding']> {
@@ -190,7 +199,7 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
         this.binding = {
           projectRoot, dataRoot: project.dataRoot, projectId: manifest.projectId, validate: isManifest, isReceipt: isOperationReceipt,
           engineering: { cad: isCadSnapshot, kicad: isKicadSnapshot, sheet: isKicadPreview, excerpt: isDocumentExcerpt },
-          recovery: { snapshot: isRecoverySnapshot, diagnosticPreview: isDiagnosticPreview, diagnosticExport: isDiagnosticExportResult },
+          recovery: { snapshot: isRecoverySnapshot, receipt: isOperationReceipt, diagnosticPreview: isDiagnosticPreview, diagnosticExport: isDiagnosticExportResult },
         };
       }
       const companion: Companion = new CompanionClient(
@@ -207,7 +216,13 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
       const ready = await companion.start();
       if (ready.mode !== mode) throw new Error('Companion did not confirm the selected standalone authority mode.');
       if (this.binding) this.binding.dataRoot = realpathSync(this.binding.dataRoot);
-      if (!this.stopped) this.current = { state: 'ready', pid: ready.pid, runtimeVersion: ready.runtimeVersion, mode: ready.mode };
+      if (!this.stopped) {
+        const binding = this.binding;
+        this.current = {
+          state: 'ready', pid: ready.pid, runtimeVersion: ready.runtimeVersion, mode: ready.mode,
+          ...(binding ? { managedProject: { projectId: binding.projectId, rootUri: pathToFileURL(binding.projectRoot).href } } : {}),
+        };
+      }
     } catch (error) {
       console.error('[robotics companion]', error);
       await this.companion?.stop().catch(stopError => console.error('[robotics companion]', stopError));
@@ -244,6 +259,24 @@ export function bindRoboticsBackend(bind: interfaces.Bind): void {
     new JsonRpcConnectionHandler<RoboticsEngineeringService>(roboticsEngineeringPath, () => {
       const engineering = new RoboticsEngineeringBackend(container.get(RoboticsBackend));
       return Object.assign(Object.create(null), { request: (value: unknown) => engineering.request(value) });
+    })
+  ).inSingletonScope();
+  bind(ConnectionHandler).toDynamicValue(({ container }) =>
+    new JsonRpcConnectionHandler<RoboticsRecoveryService>(roboticsRecoveryPath, () => {
+      const backend = container.get(RoboticsBackend);
+      const recovery = new RoboticsRecoveryBackend({
+        status: () => backend.status(),
+        connect: () => backend.connect(),
+        binding: async () => backend.recoveryBinding(),
+        requestProject: (binding, method, params, revision) => backend.requestRecovery(binding, method, params, revision),
+        contracts: {
+          isRecoverySnapshot: value => backend.recoveryContract('snapshot', value),
+          isOperationReceipt: value => backend.recoveryContract('receipt', value),
+          isDiagnosticPreview: value => backend.recoveryContract('diagnosticPreview', value),
+          isDiagnosticExportResult: value => backend.recoveryContract('diagnosticExport', value),
+        },
+      });
+      return Object.assign(Object.create(null), { request: (value: unknown) => recovery.request(value) });
     })
   ).inSingletonScope();
 }

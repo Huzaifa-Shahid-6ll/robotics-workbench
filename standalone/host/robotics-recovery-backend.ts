@@ -69,7 +69,7 @@ class RecoveryError extends Error {
 }
 
 function fault(code: unknown, fallback: FaultCode = 'RECOVERY_UNAVAILABLE'): RecoveryFault {
-  const known = typeof code === 'string' && Object.hasOwn(faults, code) ? code as FaultCode : fallback;
+  const known = typeof code === 'string' && Object.prototype.hasOwnProperty.call(faults, code) ? code as FaultCode : fallback;
   const [message, next] = faults[known];
   return { code: known, message, next };
 }

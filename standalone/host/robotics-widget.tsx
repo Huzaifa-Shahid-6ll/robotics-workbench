@@ -15,6 +15,7 @@ import { isRoboticsStatus, RoboticsStatus, RoboticsStatusService, roboticsStatus
 import { RoboticsAgentService, roboticsAgentPath } from '../common/robotics-agent-protocol';
 import { RoboticsEngineeringService, roboticsEngineeringPath } from '../common/robotics-engineering-protocol';
 import { RoboticsWiringService, roboticsWiringPath } from '../common/robotics-wiring-protocol';
+import { RoboticsTelemetryService, roboticsTelemetryPath } from '../common/robotics-telemetry-protocol';
 import { BoardsServiceProvider } from './boards/boards-service-provider';
 import { VerifySketch } from './contributions/verify-sketch';
 import { ArduinoMenus } from './menu/arduino-menus';
@@ -25,9 +26,11 @@ import { bindRoboticsShell, RoboticsShell, RoboticsShellNavigation, type Robotic
 import { RoboticsAgentPanel } from './robotics-agent-panel';
 import { RoboticsEngineeringWorkspace } from './robotics-engineering';
 import { RoboticsWiringPanel, wiringSketchUri } from './robotics-wiring-panel';
+import { RoboticsTelemetryPanel } from './robotics-telemetry-panel';
 import '../../src/browser/robotics-widget.css';
 import '../../src/browser/robotics-tokens.css';
 import '../../src/browser/robotics-wiring.css';
+import '../../src/browser/robotics-telemetry.css';
 
 const widgetId = 'robotics-workbench-status';
 const commandId = 'robotics-workbench.open';
@@ -46,6 +49,7 @@ class RoboticsWidget extends ReactWidget {
   @inject(RoboticsAgentService) private readonly agents: RoboticsAgentService;
   @inject(RoboticsEngineeringService) private readonly engineering: RoboticsEngineeringService;
   @inject(RoboticsWiringService) private readonly wiring: RoboticsWiringService;
+  @inject(RoboticsTelemetryService) private readonly telemetry: RoboticsTelemetryService;
   @inject(MonacoTextModelService) private readonly sourceModels: MonacoTextModelService;
   @inject(WorkspaceService) private readonly workspace: WorkspaceService;
 
@@ -217,6 +221,8 @@ class RoboticsWidget extends ReactWidget {
           hasTarget={Boolean(sketch && selectedBoard?.fqbn)}>
           <RoboticsWiringPanel service={this.wiring} active={this.activity === 'Hardware'}
             currentSketch={this.currentWiringSketch} openModels={() => this.sourceModels.models} />
+          {this.activity === 'Test' && sketch && status.state === 'ready' && status.mode === 'standalone-shared' &&
+            <RoboticsTelemetryPanel key={sketch.uri} service={this.telemetry} sketchUri={sketch.uri} />}
           {(this.activity === 'Documents' || this.activity === 'Artifacts') &&
             (sketch && status.state === 'ready' && status.mode === 'standalone-shared'
               ? <RoboticsEngineeringWorkspace key={sketch.uri} activity={this.activity} service={this.engineering}
@@ -300,6 +306,9 @@ export function bindRoboticsFrontend(bind: interfaces.Bind): void {
   ).inSingletonScope();
   bind(RoboticsWiringService).toDynamicValue(({ container }) =>
     WebSocketConnectionProvider.createProxy<RoboticsWiringService>(container, roboticsWiringPath)
+  ).inSingletonScope();
+  bind(RoboticsTelemetryService).toDynamicValue(({ container }) =>
+    WebSocketConnectionProvider.createProxy<RoboticsTelemetryService>(container, roboticsTelemetryPath)
   ).inSingletonScope();
   bind(RoboticsWidget).toSelf();
   bindViewContribution(bind, RoboticsView);

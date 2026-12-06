@@ -18,6 +18,11 @@ test('native status rejects malformed and unknown replies', async () => {
   const observed = { ...ready, mode: 'standalone-observation' };
   assert.equal(isRoboticsStatus(observed), true);
   assert.equal(isRoboticsStatus({ ...ready, mode: 'standalone-shared' }), true);
+  const managedProject = { projectId: '40098c89-5398-41d5-9863-93534b2b82aa', rootUri: 'file:///G:/Managed%20Sketch' };
+  assert.equal(isRoboticsStatus({ ...ready, mode: 'standalone-shared', managedProject }), true);
+  assert.equal(isRoboticsStatus({ ...observed, managedProject }), false);
+  assert.equal(isRoboticsStatus({ ...ready, mode: 'standalone-shared',
+    managedProject: { ...managedProject, rootUri: 'file://remote/Sketch' } }), false);
   assert.equal(isRoboticsStatus(ready), false);
   assert.equal(isRoboticsStatus({ ...observed, mode: 'hardware' }), false);
   assert.equal(isRoboticsStatus({ ...observed, pid: '42' }), false);

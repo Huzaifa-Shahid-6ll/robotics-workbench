@@ -386,9 +386,15 @@ export class HardwareService {
 
   private capture(request: ProjectRequest): OperationReceipt {
     const replay = this.replay(request); if (replay) return replay;
+    const { manifest } = this.manifest(request.expectedProjectRevision);
     const observed = this.devices.status(String(request.params.deviceId))[0];
-    if (!observed.observation.connected || observed.observation.identityStatus !== 'identified') throw new WorkbenchError('TARGET_AMBIGUOUS', 'Identify a connected device before capture.');
-    return this.project.jobs.submit({ receipt: this.receipt(request, 'serial-capture', { deviceId: observed.observation.deviceId }), payload: request, heavy: false,
+    if (!observed.observation.connected || observed.observation.identityStatus !== 'identified' ||
+        (request.params.expectedDeviceObservationId !== undefined && observed.observation.observationId !== request.params.expectedDeviceObservationId)) {
+      throw new WorkbenchError('TARGET_AMBIGUOUS', 'The capture target is unconfirmed or changed. Identify a connected device again.');
+    }
+    return this.project.jobs.submit({
+      receipt: this.receipt({ ...request, expectedProjectRevision: manifest.projectRevision }, 'serial-capture', { deviceId: observed.observation.deviceId }),
+      payload: request, heavy: false,
       execute: async ({ signal, receipt }) => {
         const uploads = this.project.store.listRecords<{ deviceId: string; operationId: string; artifactSha256: string }>('uploads', request.projectId).filter(item => item.deviceId === observed.observation.deviceId);
         const last = uploads.at(-1);

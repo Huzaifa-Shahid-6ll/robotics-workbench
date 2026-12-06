@@ -13,20 +13,22 @@
    bind(CommandContribution).toService(ArduinoFrontendContribution);
 --- a/arduino-ide-extension/src/node/arduino-ide-backend-module.ts
 +++ b/arduino-ide-extension/src/node/arduino-ide-backend-module.ts
-@@ -122,7 +122,16 @@
+@@ -122,7 +122,18 @@
  import { VsCodePluginScanner } from './theia/plugin-ext-vscode/scanner-vscode';
  import { rebindParcelFileSystemWatcher } from './theia/filesystem/parcel-bindings';
  
-+import { bindRoboticsBackend } from './robotics-backend';
++import { bindRoboticsBackend, RoboticsBackend } from './robotics-backend';
 +import { bindRoboticsDocumentCommit, commitDocument } from './robotics-document-commit';
 +import { bindRoboticsAgentBackend } from './robotics-agent-backend';
 +import { bindRoboticsWiring } from './robotics-wiring-backend';
++import { bindRoboticsTelemetryBackend } from './robotics-telemetry-backend';
 +
  export default new ContainerModule((bind, unbind, isBound, rebind) => {
 +  bindRoboticsBackend(bind);
 +  bindRoboticsDocumentCommit(bind);
 +  bindRoboticsAgentBackend(bind);
 +  bindRoboticsWiring(bind, commitDocument);
++  bindRoboticsTelemetryBackend(bind, RoboticsBackend);
    bind(BackendApplication).toSelf().inSingletonScope();
    rebind(TheiaBackendApplication).toService(BackendApplication);
  
