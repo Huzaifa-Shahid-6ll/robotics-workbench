@@ -1,6 +1,6 @@
 # TASK-S11 — Capture and compare runs from the shared serial stream
 
-**Status:** Software slice implemented. Standalone host integration and native acceptance pending.
+**Status:** The standalone Test panel and scoped capture are integrated. Packaged Windows acceptance is pending.
 
 **Requirements:** `REQ-PROD-04`, `REQ-HW-03`, `REQ-HW-07`, `REQ-HW-08`  
 **Dependencies:** [S06](TASK-S06.md), [S08](TASK-S08.md)  

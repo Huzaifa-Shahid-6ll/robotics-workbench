@@ -1,6 +1,6 @@
 # TASK-S10 — Edit components and wiring with stable identity
 
-**Status:** Standalone software slice implemented. Staged host integration and native acceptance are pending.
+**Status:** The standalone wiring slice is integrated and passes pinned host staging. Packaged Windows acceptance is pending.
 
 **Requirements:** `REQ-PROD-03`, `REQ-HW-04`, `REQ-ARCH-06`  
 **Dependencies:** [S05](TASK-S05.md), [S08](TASK-S08.md)  
