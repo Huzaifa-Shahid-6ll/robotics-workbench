@@ -1,6 +1,7 @@
 # TASK-S13 — Recover interrupted work and expose setup state
 
-**Status:** Ready when dependencies pass. No standalone acceptance evidence yet.  
+**Status:** Bounded software boundary passed its fixtures. Native integration and acceptance are pending.
+
 **Requirements:** `REQ-ARCH-03`, `REQ-ARCH-05`, `REQ-UX-04`  
 **Dependencies:** [S09](TASK-S09.md), [S10](TASK-S10.md), [S11](TASK-S11.md), [S12](TASK-S12.md)  
 **Surfaces:** WB23–WB27
@@ -9,9 +10,35 @@
 
 **Specifications:** [Migration plan](../../Robotics-Standalone-Migration-Plan.md), [repository audit](../../Robotics-Repository-Migration-Audit.md), [journeys-states-and-recovery](../../docs/journeys-states-and-recovery.md), [personal-installation-and-troubleshooting](../../docs/personal-installation-and-troubleshooting.md), [accounts-subscriptions-and-api-routing](../../docs/accounts-subscriptions-and-api-routing.md); [standalone design 17](../../Robotics-Standalone-Design-Pack/docs/17-setup-settings-and-providers.md), [standalone design 18](../../Robotics-Standalone-Design-Pack/docs/18-operation-states-and-recovery.md).
 
-**Current implementation evidence:** `apps/companion/src/recovery-service.ts`, `diagnostics-service.ts`, `apps/extension/src/recovery-controller.ts` and `scripts/recovery/` exist.
+**Current implementation evidence:** The [standalone adapter](../../standalone/host/robotics-recovery-backend.ts)
+routes to the existing Recovery, Diagnostics, Project and Hardware services.
+The [setup snapshot](../../standalone/host/robotics-setup.ts) distinguishes a
+configured path, executable presence, and an explicit Arduino toolchain capability
+check. Provider authentication remains unverified. History and receipt inspection
+read the bound companion without starting a worker or scanning for devices.
+
+**Native integration:** Stage the recovery protocol in `common/` and both
+backend modules in `node/`. Register `roboticsRecoveryPath` with one
+`RoboticsRecoveryBackend` per authenticated native window connection. Supply
+the four validators from the existing companion client bundle, including
+`isRecoverySnapshot`, `isDiagnosticPreview` and
+`isDiagnosticExportResult`. `RecoveryHost.binding()` uses the canonical
+roots and instance identity of the ready companion. `requestProject` must
+check that same binding and dispatch without implicitly connecting or requiring a
+valid current manifest for retained reads. Keep the companion's revision checks on
+mutations. Wire the dashboard, history and typed recovery actions to these routes.
+Use an explicit operator confirmation for a stopped uploader and the host's save
+picker for the local JSON destination after inspecting the sanitized preview.
 
 **Scope, expected changes and exclusions:** Standalone setup/settings/recovery views and command routing. No generic installer, cloud login requirement, silent repair or physical replay. Paths introduced by this task are proposals; named baseline paths are inspection or reuse points unless listed as write scope.
+
+**Bounded software slice (base `e0ef122`):** D02, D08/ADR-013, D19, D20,
+D46, D48 and standalone design 17–18 govern the recovery and setup adapter.
+The expected files are `standalone/host/robotics-recovery-protocol.ts`,
+`standalone/host/robotics-recovery-backend.ts`, `standalone/host/robotics-setup.ts`,
+one focused standalone fixture, and this record. Verification uses Node 24.18.0
+and synthetic fault and persisted service fixtures. Host composition and
+packaging belong to the integration pass.
 
 **Implementation steps:** Surface tool path/version/auth versus capability, onboarding existing project, recovery actions for busy port/disk failure/restart/missing workers, and real stale/conflict provenance. Keep supported credential stores provider-owned.
 
@@ -21,4 +48,35 @@
 
 **Data preservation and rollback:** Keep original preferences and artifacts, preserve pending/unknown receipts, generate only new scoped runtime secrets.
 
-**Completion record:** Pending. Record actual changed files, exact executed checks and evidence, remaining gates and limitations before changing status.
+**Completion record**
+
+```yaml
+taskId: TASK-S13
+requirements: [REQ-ARCH-03, REQ-ARCH-05, REQ-UX-04]
+changedFiles:
+  - standalone/host/robotics-recovery-protocol.ts
+  - standalone/host/robotics-recovery-backend.ts
+  - standalone/host/robotics-setup.ts
+  - scripts/standalone/recovery.test.mjs
+  - tasks/standalone/TASK-S13.md
+checks:
+  - commandOrProcedure: node --test --test-reporter=tap scripts/standalone/recovery.test.mjs
+    result: passed
+    evidence: "6/6 on Node 24.18.0, Windows 10.0.19045, app 0.1.0, starting from e0ef122. 2026-12-06 07:17:57–07:17:59 UTC. Local artifacts/task-s13-recovery.tap SHA-256 8703f7eb6d4ffec0a37be9266c7f13969b323f0421954d2ca79ae7fd1a77e6f3."
+  - commandOrProcedure: node node_modules/typescript/bin/tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck --types node --typeRoots node_modules/@types <temporary-stage>/node/robotics-recovery-backend.ts
+    result: passed
+    evidence: "Exit 0 on Node 24.18.0 with the companion status and recovery protocols staged in common/."
+  - commandOrProcedure: Integrated suite, native restart and fault journeys, native settings and keyboard checks
+    result: not-run
+    evidence: "The fixture run was scoped to the software boundary. Native package and integrated checks belong to the parent integration pass."
+remainingGates:
+  - Wire native routes and WB23–WB27, including the existing project onboarding and archive and restore flows.
+  - Verify native restarts, stale and corrupt manifests, pending drafts, busy port and storage or worker failures.
+  - Verify native diagnostics picker and keyboard and screen-reader recovery on a packaged host.
+  - Verify physical unplug and interruption behavior separately on an authorized device.
+limitations:
+  - The isolated fixture uses the real local SQLite services and synthetic Arduino and serial adapters.
+  - Recovery acknowledgment keeps the original upload receipt and firmware state unknown.
+  - Export covers the redacted diagnostic format. Native archive and restore are separate.
+  - Current provider authentication and live connectivity remain unverified.
+```
