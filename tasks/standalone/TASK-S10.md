@@ -44,6 +44,10 @@ taskId: TASK-S10
 requirements: [REQ-PROD-03, REQ-HW-04, REQ-ARCH-06]
 changedFiles:
   - scripts/standalone/wiring.test.mjs
+  - scripts/standalone/stage.mjs
+  - standalone/host/arduino.patch
+  - standalone/host/robotics-document-commit.ts
+  - standalone/host/robotics-widget.tsx
   - standalone/host/robotics-wiring-backend.ts
   - standalone/host/robotics-wiring-panel.tsx
   - standalone/host/robotics-wiring-protocol.ts
@@ -62,12 +66,18 @@ checks:
   - commandOrProcedure: git diff --cached --check
     result: passed
     evidence: Scoped index diff had no whitespace errors.
+  - commandOrProcedure: node --test scripts/standalone/wiring.test.mjs scripts/standalone/document-commit.test.mjs
+    result: passed
+    evidence: Parent integration reran 13 fixtures on Windows, including the headless Edge keyboard journey and the managed manifest writer.
+  - commandOrProcedure: node scripts/standalone/stage.mjs G:/rwb-native-stage-wiring-1206
+    result: passed
+    evidence: Both overlays applied at the pinned Arduino IDE revision with the Hardware panel and reviewed manifest writer registered.
   - commandOrProcedure: npm test and node scripts/ui/wiring-qa.mjs
     result: not-run
     evidence: Baseline suite and legacy browser comparison remain separate from the standalone focused fixture.
   - commandOrProcedure: Native Windows package wiring, reopen, keyboard and conflict smoke
     result: not-run
-    evidence: Assigned to parent integration after staging the pane and S05 managed-root commit.
+    evidence: Integrated staging passed. A current Windows executable is still required.
 remainingGates:
   - Exercise the staged S05 write branch with a current Windows candidate, including native manifest aliases, workspace switching, external conflict and reopen.
   - Verify keyboard traversal, narrow layout, theme contrast, and retained selection in the integrated activity.
