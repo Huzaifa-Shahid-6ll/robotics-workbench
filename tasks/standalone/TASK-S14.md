@@ -1,6 +1,7 @@
 # TASK-S14 — Rehearse lossless copy, restore and rollback
 
-**Status:** Ready when dependencies pass. No standalone acceptance evidence yet.  
+**Status:** Software rollback rehearsal passed with a disposable profile. Side-by-side native Windows validation remains open.
+
 **Requirements:** `REQ-ARCH-01`, `REQ-ARCH-03`, `REQ-ARCH-05`, `REQ-UX-06`  
 **Dependencies:** [S05](TASK-S05.md), [S06](TASK-S06.md)  
 **Surfaces:** —
@@ -21,4 +22,18 @@
 
 **Data preservation and rollback:** Activate only after successful validation; snapshot plus evidence export protects old and new writes. Do not assume backward schema compatibility.
 
-**Completion record:** Pending. Record actual changed files, exact executed checks and evidence, remaining gates and limitations before changing status.
+## Software rehearsal, 2026-12-06
+
+```yaml
+taskId: TASK-S14
+requirements: [REQ-ARCH-01, REQ-ARCH-03, REQ-ARCH-05, REQ-UX-06]
+changedFiles: [apps/companion/test/project-archive.test.ts, tasks/standalone/TASK-S14.md]
+checks:
+  - commandOrProcedure: Bundle apps/companion/test/project-archive.test.ts with esbuild for Node 24 as artifacts/standalone/s14-project-archive.test.cjs, then run node --test artifacts/standalone/s14-project-archive.test.cjs using Node 24.18.0.
+    result: passed
+    evidence: artifacts/standalone/s14-project-archive-20261206.log (11 passed). The original SQLite and source reopened unchanged, while a separate rollback archive restored the copied profile's new source and evidence alongside the original immutable artifact.
+remainingGates:
+  - Side-by-side packaged Windows launch and rollback using the current standalone and VS Code candidates.
+limitations:
+  - The test uses disposable ordinary files and real SQLite through the existing archive service. It does not launch either installed host or operate a device.
+```

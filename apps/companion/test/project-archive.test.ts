@@ -63,6 +63,51 @@ test('ordinary project and evidence restore with stable identities after origina
   } finally { restored.store.close(); }
 });
 
+test('rolling back to the original profile retains newly exported evidence from the migrated copy', () => {
+  const { directory, files, store, manifest, artifact } = fixture();
+  const originalDataRoot = store.dataRoot;
+  const originalHeader = readFileSync(files.resolvePath('RangeSensor/pins.h'));
+  const firstArchive = join(directory, 'migration-archive');
+  try {
+    exportProject(files, store, firstArchive, () => ({ dirtyPaths: [] }));
+  } finally {
+    store.close();
+  }
+
+  const migrated = restoreProject(firstArchive, join(directory, 'standalone', 'sketchbook'), join(directory, 'standalone', 'workbench-data'));
+  const rollbackArchive = join(directory, 'standalone-evidence-export');
+  let newArtifactId: string;
+  try {
+    const editedHeader = migrated.files.resolvePath('RangeSensor/pins.h');
+    writeFileSync(editedHeader, '#define SENSOR_PIN 8\n');
+    newArtifactId = migrated.store.storeArtifact(manifest.projectId, Buffer.from('new fixture evidence'), 'text/plain').artifactId;
+    exportProject(migrated.files, migrated.store, rollbackArchive, () => ({ dirtyPaths: [] }));
+  } finally {
+    migrated.store.close();
+  }
+
+  const original = new WorkbenchStore(originalDataRoot);
+  try {
+    assert.equal(original.getProject(manifest.projectId).root, files.root);
+    assert.deepEqual(readFileSync(files.resolvePath('RangeSensor/pins.h')), originalHeader);
+    assert.equal(original.readArtifact(manifest.projectId, artifact.artifactId).toString(), 'retained immutable evidence');
+    assert.throws(() => original.readArtifact(manifest.projectId, newArtifactId), { code: 'NOT_FOUND' });
+  } finally {
+    original.close();
+  }
+
+  const recovered = restoreProject(rollbackArchive, join(directory, 'inspect-export'), join(directory, 'inspect-data'));
+  try {
+    assert.equal(recovered.files.inspectManifest().manifest.projectId, manifest.projectId);
+    assert.equal(readFileSync(recovered.files.resolvePath('RangeSensor/pins.h'), 'utf8'), '#define SENSOR_PIN 8\n');
+    assert.equal(recovered.store.readArtifact(manifest.projectId, artifact.artifactId).toString(), 'retained immutable evidence');
+    assert.equal(recovered.store.readArtifact(manifest.projectId, newArtifactId).toString(), 'new fixture evidence');
+    assert.deepEqual(recovered.store.reconcileOperations(), []);
+  } finally {
+    recovered.store.close();
+  }
+});
+
 test('export requires clean host state and refuses recognizable secrets or unrelated project history', () => {
   const { directory, root, files, store } = fixture();
   assert.throws(() => exportProject(files, store, join(directory, 'dirty-export'), () => ({ dirtyPaths: ['RangeSensor/RangeSensor.ino'] })), { code: 'REVISION_CONFLICT' });
