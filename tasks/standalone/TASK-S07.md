@@ -82,3 +82,22 @@ limitations:
   - Source anchors establish registered native destinations. Fixture creation establishes the test input.
   - Historical Uno development-host observations apply to their recorded profiles and overlay revisions.
 ```
+
+## Native board manager follow-up, 2026-12-06
+
+```yaml
+taskId: TASK-S07
+requirements: [REQ-PROD-01, REQ-HW-01, REQ-HW-02, REQ-HW-08]
+changedFiles: [scripts/standalone/parity-managers-smoke.mjs, tasks/standalone/TASK-S07.md]
+checks:
+  - commandOrProcedure: Set RWB_ARDUINO_PARITY_CHECKOUT to G:/rwb-arduino-2310 and run node --test scripts/standalone/arduino-parity.test.mjs under Node 24.18.0.
+    result: passed
+    evidence: Two tests found all 23 native destinations at d969729ca172b807a12fa18797ac04c58244bec9.
+  - commandOrProcedure: Launch the retained s07-package-cq9RQT Windows executable in disabled mode using a new parity profile and run node scripts/standalone/parity-managers-smoke.mjs 9351 artifacts/standalone/disabled-yK2lKA boards.
+    result: passed
+    evidence: artifacts/standalone/disabled-yK2lKA/parity-managers-smoke-boards.json. The native manager installed 1.0.0, updated to 1.1.0, downgraded to 1.0.0 and removed the isolated loopback package. Each installed version had exact fixture platform bytes.
+remainingGates:
+  - The current U/F0/F1 matrix and the advanced board, authorized account and updater cases remain open.
+limitations:
+  - The runner accepts the exact disposable sketch directory or its main .ino as the renderer location. The first attempts occurred before the renderer listened or expected only the directory URI. The passing run used an earlier retained Windows package and made no upload.
+```

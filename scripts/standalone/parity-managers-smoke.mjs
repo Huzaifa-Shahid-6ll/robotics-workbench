@@ -44,9 +44,10 @@ const run = async (scenario, id, action) => {
 };
 let indexServer;
 try {
+  const sketchLocations = new Set([sketch, join(sketch, 'ParityProbe.ino')].map(normalize));
   const page = browser.contexts().flatMap(context => context.pages()).find(candidate => {
     const { hash, pathname } = new URL(candidate.url());
-    return pathname.endsWith('/index.html') && normalize(decodeURIComponent(hash.slice(1)).replace(/^\//, '')) === normalize(sketch);
+    return pathname.endsWith('/index.html') && sketchLocations.has(normalize(decodeURIComponent(hash.slice(1)).replace(/^\//, '')));
   });
   assert.ok(page, 'Open the native renderer for this exact parity sketch before running the managers smoke.');
   record.host = new URL(page.url()).pathname;
