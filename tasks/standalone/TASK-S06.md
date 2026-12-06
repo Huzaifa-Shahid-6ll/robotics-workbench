@@ -96,6 +96,45 @@ Windows recorded the authorized Uno leaving COM4 at 00:50:40 and returning at 00
 
 With the restarted fixture holding managed authority, a second runtime-complete packaged host opened the Workbench widget under a separate fixture profile. The companion refused admission with `DEVICE_BUSY: Another Robotics Workbench window owns the companion.` The second window made no hardware request. [Packaged second-window log](../../artifacts/standalone/s06-native-owner-second.log)
 
+## Open monitor reconnect follow-up
+
+TASK-S06 / internal issue #22 follows D02, D08 ADR-013, D19, D32 and D33. The software scope covers the companion hardware discovery and serial session, the shared device coordinator, and the native serial stream.
+
+The coordinator keeps an opted-in managed monitor or plotter subscribed when a known USB device disconnects. The old handle must close before it can reopen at the existing baud rate. While the display is open, companion polling runs one rediscovery pass at a time with a one-second minimum interval between passes. Recovery uses a fresh observation of the same device ID and USB serial number with matching VID/PID values when reported. The COM address may change. Replacement, duplicate identity, unconfirmed handle closure, and unknown upload outcomes prevent unattended reopening. Raw capture finalizes as partial evidence on disconnect. An explicit serial request refused during the gap keeps its original receipt, and monitoring recovery submits no write or upload.
+
+A native view receives the gap even when another view prompted recovery. After that gap, changing baud requires reopening an explicitly selected port because the stream's initial COM address may have been reassigned. The pinned Arduino frontend keys its monitor selection by port and may reset the websocket on an address change. If the packaged remap check reproduces that reset, the managed frontend should preserve the already-bound monitor during passive board-list changes and require an explicit selection before starting a new session. That frontend and its staging patch are outside this change.
+
+```yaml
+taskId: TASK-S06
+requirements: [REQ-ARCH-01, REQ-ARCH-03, REQ-ARCH-04, REQ-HW-01, REQ-HW-02, REQ-HW-03]
+changedFiles:
+  - apps/companion/src/hardware-service.ts
+  - apps/companion/src/standalone-serial.ts
+  - apps/companion/test/hardware-service.test.ts
+  - packages/devices/src/index.ts
+  - packages/devices/test/coordinator.test.ts
+  - scripts/standalone/serial-native.test.mjs
+  - standalone/host/robotics-serial.ts
+  - tasks/standalone/TASK-S06.md
+checks:
+  - commandOrProcedure: npm test
+    result: passed
+    evidence: artifacts/s06-reconnect-test.log. The Node 24.18.0 suite includes delayed handle closure, close during reopen, remapped COM recovery, replacement and duplicate refusal, partial capture, and unchanged pre-existing upload history. Both mocked controller audits passed. A focused run of the companion hardware and reconciliation tests, device coordinator tests, and serial adapter tests is retained in artifacts/s06-reconnect-focused.log.
+  - commandOrProcedure: npm run check
+    result: passed
+    evidence: artifacts/s06-reconnect-check.log. TypeScript, boundaries and requirement-evidence checks passed on Node 24.18.0.
+  - commandOrProcedure: node --test scripts/standalone/serial-native.test.mjs scripts/standalone/companion.test.mjs
+    result: passed
+    evidence: artifacts/s06-reconnect-native-fixtures.log. Three tests passed with the pinned Arduino protobuf classes and an isolated google-protobuf 3.20.1 runtime. The stream fixture observed disconnect and recovery on the same session and refused reconfiguration through a stale COM address.
+  - commandOrProcedure: Rebuild the Windows standalone package and observe an authorized Uno unplug and replug in the same open monitor, then send a new echo probe and compare the operation journal.
+    result: not-run
+    evidence: Internal issue #22 retains the prior packaged observation. It required restarting that host and retained one succeeded upload receipt.
+remainingGates:
+  - Packaged Windows monitor-only recovery on the authorized Uno without restarting the host, with fresh receive and echo and unchanged upload history.
+limitations:
+  - Synthetic transport and protobuf fixtures establish software behavior. They do not establish Windows USB re-enumeration or native frontend selection behavior.
+```
+
 ## Managed authority execution record
 
 ```yaml
@@ -147,7 +186,7 @@ checks:
     result: passed
     evidence: artifacts/standalone/s06-native-owner-second.log records explicit DEVICE_BUSY admission refusal before any second-window hardware request.
 remainingGates:
-  - The open native monitor stays blocked after physical disconnect. Restarting the isolated host passed recovery with no upload replay.
+  - The November 2026 package required a restart after physical disconnect. Physical verification of the open-monitor recovery follow-up remains pending.
   - Board families requiring a different upload recipe or transport and managed advanced effects need separate compatibility work. Their unbound native parity belongs to S07.
 limitations:
   - Fixture tests simulate uploader and serial outcomes. They do not establish any physical behavior.

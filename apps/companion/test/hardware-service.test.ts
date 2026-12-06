@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import fs from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { ProjectService } from '../src/project-service';
 import { HardwareService, type BuildRecord } from '../src/hardware-service';
 import { WorkbenchError, isOperationReceipt, type OperationReceipt, type ProjectRequest } from '@robotics-workbench/contracts';
@@ -12,6 +13,7 @@ import { fingerprintTree, type CompileResult, type DiscoveredPort } from '@robot
 import { FakeSerialTransport } from '../../../packages/test-fixtures/devices/fake-serial';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
+const unoPort: DiscoveredPort = { address: 'COM4', protocol: 'serial', label: 'Synthetic Uno', properties: { serialNumber: 'synthetic-only', vid: '2341', pid: '0043' }, matchingBoards: [{ name: 'Uno fixture', fqbn: 'arduino:avr:uno' }] };
 async function fixture(t: TestContext, managed = false) {
   const temp = mkdtempSync(join(tmpdir(), 'workbench-hardware-'));
   const root = join(temp, 'Probe'); mkdirSync(root);
@@ -29,7 +31,7 @@ async function fixture(t: TestContext, managed = false) {
     }),
   };
   let uploads = 0, compilations = 0, failed = false, staleTool = false;
-  let ports: DiscoveredPort[] = [{ address: 'COM4', protocol: 'serial', label: 'Synthetic Uno', properties: { serialNumber: 'synthetic-only', vid: '2341', pid: '0043' }, matchingBoards: [{ name: 'Uno fixture', fqbn: 'arduino:avr:uno' }] }];
+  let ports: DiscoveredPort[] = [unoPort];
   const processResult = { exitCode: 0, signal: null, stdout: 'synthetic', stderr: '', stdoutBytes: 9, stderrBytes: 0, stdoutTruncated: false, stderrTruncated: false, logsTruncated: false, timedOut: false, cancelled: false, terminationObserved: true };
   const adapter = {
     inspect: async () => { throw new Error('Unused in synthetic integration'); },
@@ -170,6 +172,88 @@ test('managed binary export publishes only the completed immutable build without
   assert.equal((await f.compile({ warnings: 'default', verbose: false, exportBinaries: true })).receipt.status, 'failed');
   assert.equal(readdirSync(join(f.hardware.workRoot, 'exports')).length, 1);
 });
+
+test('an open native monitor recovers the same USB identity on a fresh port without replay', { timeout: 10000 }, async t => {
+  const f = await fixture(t, true);
+  const sessionId = randomUUID();
+  const serial = (action: string, extra = {}) => f.request('standalone.serial', { action, sessionId, ...extra });
+  const { receipt: build } = await f.compile();
+  const upload = await f.call<OperationReceipt>(await f.uploadRequest(build.result as Parameters<typeof f.uploadRequest>[0]));
+  assert.equal((await f.project.jobs.wait(upload.operationId)).status, 'succeeded');
+  const history = f.project.store.listOperations(f.project.projectId);
+  const device = (await f.hardware.discover())[0].observation;
+  await f.call(serial('open', { port: 'COM4', baudRate: 115200 }));
+  const plotterId = randomUUID();
+  const plotter = (action: string, extra = {}) => f.request('standalone.serial', { action, sessionId: plotterId, ...extra });
+  await f.call(plotter('open', { port: 'COM4', baudRate: 115200 }));
+  const capture = await f.call<OperationReceipt>(f.request('serial.capture', { deviceId: device.deviceId, baudRate: 115200, durationMs: 60000 }));
+  while (!f.hardware.liveRecordings().length) await delay(10);
+  const original = serial('send', { bytes: Buffer.from('before').toString('base64') });
+  await f.call(original);
+  f.ports([]);
+  f.transport.disconnect('COM4');
+  assert.equal((await f.call<{ state: string }>(serial('read'))).state, 'disconnected');
+  assert.equal((await f.project.jobs.wait(capture.operationId)).status, 'failed');
+  const duringGap = serial('send', { bytes: Buffer.from('during gap').toString('base64') });
+  await assert.rejects(f.call(duringGap), { code: 'DEVICE_BUSY' });
+  f.ports([{ ...unoPort, address: 'COM7' }]);
+  await waitForMonitorState(() => f.call(serial('read')), 'monitoring');
+
+  const recovered = f.hardware.devices.status(device.deviceId)[0].observation;
+  assert.equal(recovered.transportPath, 'COM7');
+  assert.notEqual(recovered.observationId, device.observationId);
+  assert.deepEqual(f.transport.trace, ['open-request:COM4', 'open:COM4', 'disconnect:COM4', 'open-request:COM7', 'open:COM7']);
+  f.transport.emit('COM7', Buffer.from('new bytes\n'));
+  const returned = { state: 'monitoring', bytes: Buffer.from('new bytes\n').toString('base64'), omittedBytes: 0 };
+  assert.deepEqual(await f.call(serial('read')), returned);
+  await assert.rejects(f.call(plotter('send', { bytes: 'QQ==' })), { code: 'DEVICE_BUSY' });
+  assert.deepEqual(await f.call(plotter('read')), { state: 'disconnected', bytes: '', omittedBytes: 0 });
+  assert.deepEqual(await f.call(plotter('read')), returned);
+  await assert.rejects(f.call(original), { code: 'OUTCOME_UNKNOWN' });
+  await assert.rejects(f.call(duringGap), { code: 'OUTCOME_UNKNOWN' });
+  await f.call(serial('send', { bytes: Buffer.from('after').toString('base64') }));
+  assert.deepEqual(f.writes.map(bytes => bytes.toString()), ['before', 'after']);
+  assert.equal(f.counters().uploads, 1);
+  assert.deepEqual(f.project.store.listOperations(f.project.projectId).filter(item => item.kind !== 'serial-capture'), history);
+  await f.call(serial('close'));
+  assert.equal(f.transport.connection('COM7').closed, false);
+  await f.call(plotter('close'));
+  assert.ok(f.transport.connections.every(connection => connection.closed));
+});
+
+for (const [reason, ports] of [
+  ['a replacement at the old address', [{ ...unoPort, properties: { ...unoPort.properties, serialNumber: 'replacement' } }]],
+  ['duplicate USB identities', [{ ...unoPort, address: 'COM7' }, { ...unoPort, address: 'COM8' }]],
+] as const) {
+  test(`an open native monitor refuses ${reason} after unplug`, async t => {
+    const f = await fixture(t, true);
+    const sessionId = randomUUID();
+    const serial = (action: string, extra = {}) => f.request('standalone.serial', { action, sessionId, ...extra });
+    await f.call(serial('open', { port: 'COM4', baudRate: 9600 }));
+    f.transport.disconnect('COM4');
+    f.ports([...ports]);
+    await waitForMonitorState(() => f.call(serial('read')), 'blocked');
+    await assert.rejects(f.call(serial('send', { bytes: 'QQ==' })), { code: 'DEVICE_BUSY' });
+    f.ports([unoPort]);
+    await f.hardware.discover();
+    assert.equal((await f.call<{ state: string }>(serial('read'))).state, 'blocked');
+    assert.deepEqual(f.transport.trace, ['open-request:COM4', 'open:COM4', 'disconnect:COM4']);
+    assert.equal(f.writes.length, 0);
+    assert.equal(f.counters().uploads, 0);
+    await f.call(serial('close'));
+  });
+}
+
+async function waitForMonitorState(read: () => Promise<{ state: string }>, state: string): Promise<void> {
+  const deadline = Date.now() + 4000;
+  let observed: string;
+  do {
+    observed = (await read()).state;
+    if (observed === state) return;
+    await delay(20);
+  } while (Date.now() < deadline);
+  assert.equal(observed, state);
+}
 
 test('failed managed native close cannot acknowledge the serial handle as closed on retry', async t => {
   const f = await fixture(t, true), sessionId = randomUUID();

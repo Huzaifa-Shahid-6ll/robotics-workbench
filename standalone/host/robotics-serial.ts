@@ -55,6 +55,7 @@ export class RoboticsSerialStream extends Duplex {
     if (updated) {
       const baudRate = this.configurationBaud(updated);
       if (baudRate === this.baudRate) return;
+      if (!this.port) throw new Error('Select the current serial port again before changing baud after a disconnect.');
       await this.closeSession();
       await this.openSession(baudRate);
       this.schedule();
@@ -65,6 +66,7 @@ export class RoboticsSerialStream extends Duplex {
 
   async sendUser(message: string): Promise<void> {
     if (!this.sessionId || !this.sessionReady || typeof message !== 'string' || !message.length || Buffer.byteLength(message) > 65536) throw new Error('Connect the current managed monitor and send between 1 and 65536 bytes.');
+    if (this.state === 'disconnected' || this.state === 'reconnecting') throw new Error('DEVICE_BUSY: The managed monitor is waiting for the selected device.');
     const reply = await this.request('send', { sessionId: this.sessionId, bytes: Buffer.from(message).toString('base64') });
     if (reply.sent !== true) throw new Error('Serial write has no confirmed completion.');
   }
@@ -114,10 +116,12 @@ export class RoboticsSerialStream extends Duplex {
       void this.request('read', { sessionId }).then(reply => {
         if (this.sessionId !== sessionId || this.destroyed) return;
         if (typeof reply.state !== 'string' || typeof reply.bytes !== 'string' || typeof reply.omittedBytes !== 'number') throw new Error('Invalid managed serial status.');
+        // The companion retains the device binding. The initial COM address may now belong to another device.
+        if (reply.state === 'disconnected') this.port = undefined;
         if (reply.state !== this.state) { this.state = reply.state; this.onState(reply.state); }
         if (reply.omittedBytes) this.push(new MonitorResponse().setError(`Managed serial display omitted ${reply.omittedBytes} bytes. Retained capture is separate.`));
         if (reply.bytes) demand = this.push(new MonitorResponse().setRxData(Buffer.from(reply.bytes, 'base64')));
-        if (['blocked', 'outcome-unknown', 'disconnected', 'available'].includes(reply.state)) this.end();
+        if (['blocked', 'outcome-unknown', 'available'].includes(reply.state)) this.end();
       }).catch(error => { if (this.sessionId === sessionId) this.destroy(error as Error); }).finally(() => {
         this.polling = false;
         if (demand) this.schedule();

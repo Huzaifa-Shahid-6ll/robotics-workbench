@@ -4,15 +4,22 @@ import { canonicalTransportPath, type DeviceCoordinator, type DeviceSnapshot } f
 import type { ProjectService } from './project-service';
 
 type Subscription = Awaited<ReturnType<DeviceCoordinator['monitor']>>;
-type Session = { subscription: Subscription; deviceId: string; buffer: { chunks: Buffer[]; size: number; omitted: number }; closing?: Promise<void> };
+type Session = { subscription: Subscription; deviceId: string; buffer: { chunks: Buffer[]; size: number; omitted: number }; disconnectPending?: boolean; closing?: Promise<void> };
 const previewLimit = 32768;
+const recoveryIntervalMs = 1000;
 
 /** The native display subscribes to the same byte owner as retained capture. */
 export class StandaloneSerial {
   private readonly sessions = new Map<string, Session>();
   private readonly opening = new Map<string, { cancelled: boolean; finished: Promise<void>; closeError?: unknown }>();
+  private refreshing = false;
+  private nextRefreshAt = 0;
 
   constructor(private readonly project: ProjectService, private readonly devices: DeviceCoordinator, private readonly discover: () => Promise<DeviceSnapshot[]>) {}
+
+  noteDisconnect(deviceId: string): void {
+    for (const session of this.sessions.values()) if (session.deviceId === deviceId) session.disconnectPending = true;
+  }
 
   async handle({ params, requestId, projectId }: ProjectRequest): Promise<unknown> {
     const sessionId = String(params.sessionId);
@@ -28,7 +35,7 @@ export class StandaloneSerial {
         if (pending.cancelled) throw new WorkbenchError('CANCELLED', 'The native monitor was closed before serial open.');
         const { deviceId, observationId } = matching[0].observation;
         const buffer = { chunks: [] as Buffer[], size: 0, omitted: 0 };
-        const subscription = await this.devices.monitor({ deviceId, expectedDeviceObservationId: observationId, baudRate: Number(params.baudRate) }, bytes => {
+        const subscription = await this.devices.monitor({ deviceId, expectedDeviceObservationId: observationId, baudRate: Number(params.baudRate), recoverOnDisconnect: true }, bytes => {
           const accepted = Math.min(bytes.byteLength, previewLimit - buffer.size);
           if (accepted) buffer.chunks.push(Buffer.from(bytes.subarray(0, accepted)));
           buffer.size += accepted;
@@ -63,7 +70,10 @@ export class StandaloneSerial {
         throw new WorkbenchError('OUTCOME_UNKNOWN', 'The original serial write already has an intent receipt. It will not be replayed.');
       } catch (error) { if (!(error instanceof WorkbenchError) || error.code !== 'NOT_FOUND') throw error; }
       store.putRecord('observations', requestId, projectId, { ...identity, status: 'started', observedAt: new Date().toISOString() });
-      try { await session.subscription.send(bytes); }
+      try {
+        if (session.disconnectPending) throw new WorkbenchError('DEVICE_BUSY', 'The monitor has not observed the disconnect yet.');
+        await session.subscription.send(bytes);
+      }
       catch (error) {
         const status = error instanceof WorkbenchError && error.code !== 'OUTCOME_UNKNOWN' ? 'failed' : 'outcome-unknown';
         store.putRecord('observations', randomUUID(), projectId, { ...identity, status, observedAt: new Date().toISOString() });
@@ -75,10 +85,33 @@ export class StandaloneSerial {
       return { sent: true, receiptId };
     }
     const { state } = this.devices.status(session.deviceId)[0];
+    if (state === 'disconnected') this.refreshDisconnectedMonitors();
+    // Every subscriber sees the gap, even when another view prompted a fast recovery.
+    if (session.disconnectPending && state !== 'blocked' && state !== 'outcome-unknown') {
+      session.disconnectPending = false;
+      return { state: 'disconnected', bytes: '', omittedBytes: 0 };
+    }
     const { buffer } = session;
     const output = { state, bytes: Buffer.concat(buffer.chunks, buffer.size).toString('base64'), omittedBytes: buffer.omitted };
     buffer.chunks.length = 0; buffer.size = 0; buffer.omitted = 0;
     return output;
+  }
+
+  private refreshDisconnectedMonitors(): void {
+    if (this.refreshing || Date.now() < this.nextRefreshAt) return;
+    const deviceIds = new Set([...this.sessions.values()]
+      .filter(session => !session.closing && this.devices.status(session.deviceId)[0].state === 'disconnected')
+      .map(session => session.deviceId));
+    this.refreshing = true;
+    const refresh = async () => {
+      // Discovery can outlast a poll. Keep serving disconnected state and reject sends during the gap.
+      await this.discover();
+      await Promise.all([...deviceIds].map(deviceId => this.devices.recoverMonitor(deviceId)));
+    };
+    void refresh().catch(() => { /* An unavailable discovery leaves the monitor disconnected. */ }).finally(() => {
+      this.nextRefreshAt = Date.now() + recoveryIntervalMs;
+      this.refreshing = false;
+    });
   }
 
   private async closeSession(sessionId: string, session: Session): Promise<void> {

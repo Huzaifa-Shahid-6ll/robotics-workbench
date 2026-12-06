@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { isRequestId, WorkbenchError } from '@robotics-workbench/contracts';
 
 export type DeviceState = 'disconnected' | 'available' | 'monitoring' | 'releasing-monitor' | 'uploading' | 'reconnecting' | 'blocked' | 'outcome-unknown';
@@ -15,13 +16,14 @@ export interface SerialConnection {
 }
 export interface SerialTransport { open(options: SerialOptions): Promise<SerialConnection> }
 export type DeviceSnapshot = { observation: DeviceObservation; state: DeviceState; problem?: { code: string; message: string } };
-export type MonitorRequest = { deviceId: string; expectedDeviceObservationId: string; baudRate: number };
+export type MonitorRequest = { deviceId: string; expectedDeviceObservationId: string; baudRate: number; recoverOnDisconnect?: boolean };
 export type UploadLeaseRequest = { deviceId: string; expectedDeviceObservationId: string; resumeMonitoring: boolean; validate: () => void | Promise<void> };
 type Entry = DeviceSnapshot & {
   connection?: SerialConnection; opening?: Promise<void>; closing?: Promise<void>;
   writing?: Promise<void>;
   disposeData?: () => void; disposeDisconnect?: () => void;
-  subscribers: Set<(bytes: Uint8Array) => void>; baudRate?: number; desired: boolean; upload: boolean;
+  subscribers: Map<(bytes: Uint8Array) => void, boolean>; baudRate?: number; desired: boolean; upload: boolean;
+  recovery?: DeviceObservation;
 };
 
 export function canonicalTransportPath(path: string): string {
@@ -34,6 +36,10 @@ function copyObservation(value: DeviceObservation): DeviceObservation {
   return { deviceId: value.deviceId, observationId: value.observationId, transportPath: value.transportPath,
     observedAt: value.observedAt, connected: value.connected, identityStatus: value.identityStatus,
     ...(value.identity ? { identity: { ...value.identity } } : {}) };
+}
+function sameUsbIdentity(first: DeviceObservation, second: DeviceObservation): boolean {
+  return !!first.identity?.serialNumber && first.identity.serialNumber === second.identity?.serialNumber
+    && first.identity.vid === second.identity?.vid && first.identity.pid === second.identity?.pid;
 }
 function assertObservation(value: DeviceObservation): void {
   if (!value || !isRequestId(value.deviceId) || !isRequestId(value.observationId) || typeof value.connected !== 'boolean'
@@ -64,7 +70,7 @@ export class DeviceCoordinator {
     const existing = this.entries.get(observation.deviceId);
     if (!existing) {
       const state = !observation.connected ? 'disconnected' : observation.identityStatus === 'ambiguous' ? 'blocked' : 'available';
-      const entry: Entry = { observation: copyObservation(observation), state, subscribers: new Set(), desired: false, upload: false };
+      const entry: Entry = { observation: copyObservation(observation), state, subscribers: new Map(), desired: false, upload: false };
       this.entries.set(observation.deviceId, entry); this.changed(entry); return;
     }
     const old = existing.observation;
@@ -74,9 +80,16 @@ export class DeviceCoordinator {
       throw new WorkbenchError('INVALID_REQUEST', 'An observation identity cannot be reused for changed device facts.');
     }
     existing.observation = copyObservation(observation);
+    if (existing.recovery) {
+      if (observation.connected && (observation.identityStatus !== 'identified' || !sameUsbIdentity(existing.recovery, observation))) {
+        this.refuseRecovery(existing);
+      } else this.changed(existing);
+      return;
+    }
     if (existing.state === 'uploading' && (!observation.connected || observation.identityStatus === 'ambiguous' || transportChanged || identityChanged)) {
       this.set(existing, 'outcome-unknown', 'OUTCOME_UNKNOWN', 'Device identity changed during an external upload.');
     } else if (!observation.connected || observation.identityStatus === 'ambiguous' || transportChanged || identityChanged) {
+      if (!identityChanged && observation.identityStatus === 'identified' && this.beginMonitorRecovery(existing, old)) return;
       existing.desired = false;
       if (existing.connection || existing.opening) {
         this.set(existing, 'blocked', 'TARGET_AMBIGUOUS', 'Device facts changed; monitor closure and explicit selection are required.');
@@ -93,18 +106,28 @@ export class DeviceCoordinator {
 
   async monitor(request: MonitorRequest, listener: (bytes: Uint8Array) => void): Promise<{ close(): Promise<void>; send(bytes: Uint8Array): Promise<void> }> {
     const entry = this.current(request.deviceId, request.expectedDeviceObservationId);
-    if (this.stopping || entry.upload || entry.closing || ['blocked', 'outcome-unknown'].includes(entry.state)) throw new WorkbenchError('DEVICE_BUSY', 'Device is busy or requires reconciliation.');
+    if (this.stopping || entry.upload || entry.closing || entry.recovery || ['blocked', 'outcome-unknown'].includes(entry.state)) throw new WorkbenchError('DEVICE_BUSY', 'Device is busy or requires reconciliation.');
     if (!Number.isSafeInteger(request.baudRate) || request.baudRate < 1 || request.baudRate > 4000000 || typeof listener !== 'function') throw new WorkbenchError('INVALID_REQUEST', 'Choose a valid explicit serial baud rate and subscriber.');
     if (entry.baudRate !== undefined && entry.baudRate !== request.baudRate && (entry.connection || entry.opening)) throw new WorkbenchError('DEVICE_BUSY', 'Active subscribers use a different baud rate.');
     const subscriber = (bytes: Uint8Array) => listener(bytes);
-    entry.baudRate = request.baudRate; entry.desired = true; entry.subscribers.add(subscriber);
+    entry.baudRate = request.baudRate; entry.desired = true; entry.subscribers.set(subscriber, request.recoverOnDisconnect === true);
     try { await this.open(entry, request.expectedDeviceObservationId); }
     catch (error) { entry.subscribers.delete(subscriber); throw error; }
     let closed = false;
     return {
       close: async () => {
         if (closed) return; closed = true; entry.subscribers.delete(subscriber);
-        if (!entry.subscribers.size) { entry.desired = false; if (!entry.upload) { await this.closeConnection(entry); if (!['blocked', 'outcome-unknown'].includes(entry.state)) this.set(entry, entry.observation.connected ? 'available' : 'disconnected'); } }
+        if (entry.subscribers.size) return;
+        entry.desired = false;
+        entry.recovery = undefined;
+        if (!entry.upload) {
+          if (entry.opening) {
+            await entry.opening.catch(() => {});
+            if (entry.subscribers.size || entry.upload) return;
+          }
+          await this.closeConnection(entry);
+          if (!['blocked', 'outcome-unknown'].includes(entry.state)) this.set(entry, entry.observation.connected ? 'available' : 'disconnected');
+        }
       },
       send: async bytes => {
         if (!(bytes instanceof Uint8Array) || !bytes.byteLength || bytes.byteLength > 65536) throw new WorkbenchError('INVALID_REQUEST', 'Send between 1 and 65536 serial bytes.');
@@ -118,8 +141,27 @@ export class DeviceCoordinator {
     };
   }
 
+  /** Called only after fresh discovery has been applied, including any uncertain upload reservations. */
+  async recoverMonitor(deviceId: string): Promise<void> {
+    const entry = this.entry(deviceId);
+    const prior = entry.recovery;
+    if (!prior || this.stopping || !entry.desired || entry.state !== 'disconnected' || entry.closing || entry.connection || entry.opening || entry.upload) return;
+    const observation = entry.observation;
+    const path = canonicalTransportPath((observation.connected ? observation : prior).transportPath);
+    const conflict = [...this.entries.values()].some(other => other !== entry && other.observation.connected
+      && (canonicalTransportPath(other.observation.transportPath) === path || sameUsbIdentity(prior, other.observation)));
+    if (conflict) { this.refuseRecovery(entry); return; }
+    if (!observation.connected || observation.observationId === prior.observationId) return;
+    if (observation.identityStatus !== 'identified' || !sameUsbIdentity(prior, observation)) { this.refuseRecovery(entry); return; }
+    this.set(entry, 'reconnecting');
+    try { await this.open(entry, observation.observationId); }
+    catch (error) {
+      if (entry.recovery) this.set(entry, 'blocked', error instanceof WorkbenchError ? error.code : 'DEVICE_BUSY', 'The identified serial port could not be reopened.');
+    }
+  }
+
   async stopMonitoring(deviceId: string): Promise<void> {
-    const entry = this.entry(deviceId); entry.desired = false; entry.subscribers.clear();
+    const entry = this.entry(deviceId); entry.desired = false; entry.subscribers.clear(); entry.recovery = undefined;
     if (entry.upload) return;
     await entry.opening;
     await this.closeConnection(entry);
@@ -128,7 +170,7 @@ export class DeviceCoordinator {
 
   async withUpload<T>(request: UploadLeaseRequest, execute: (observation: DeviceObservation) => Promise<T>): Promise<T> {
     const entry = this.current(request.deviceId, request.expectedDeviceObservationId);
-    if (this.stopping || entry.upload || ['blocked', 'outcome-unknown'].includes(entry.state)) throw new WorkbenchError('DEVICE_BUSY', 'Device already has an upload lease or needs reconciliation.');
+    if (this.stopping || entry.upload || entry.recovery || ['blocked', 'outcome-unknown'].includes(entry.state)) throw new WorkbenchError('DEVICE_BUSY', 'Device already has an upload lease or needs reconciliation.');
     if (typeof request.validate !== 'function' || typeof execute !== 'function' || typeof request.resumeMonitoring !== 'boolean') throw new WorkbenchError('INVALID_REQUEST', 'Upload requires explicit preflight and execution callbacks.');
     this.reserve(entry); entry.upload = true;
     let started = false;
@@ -177,7 +219,7 @@ export class DeviceCoordinator {
   async shutdown(): Promise<void> {
     this.stopping = true;
     const results = await Promise.allSettled([...this.entries.values()].map(async entry => {
-      entry.desired = false; entry.subscribers.clear();
+      entry.desired = false; entry.subscribers.clear(); entry.recovery = undefined;
       if (entry.upload) { if (entry.state === 'uploading') this.markOutcomeUnknown(entry.observation.deviceId); else this.set(entry, 'blocked', 'DEVICE_BUSY', 'Coordinator is stopping before external upload execution.'); return; }
       try { await entry.opening; } catch (error) { if (entry.connection) throw error; }
       await this.closeConnection(entry);
@@ -206,33 +248,60 @@ export class DeviceCoordinator {
   private release(entry: Entry): void {
     for (const [path, owner] of this.owners) if (owner === entry.observation.deviceId) this.owners.delete(path);
   }
+  private beginMonitorRecovery(entry: Entry, prior: DeviceObservation, observation = entry.observation): boolean {
+    if (this.stopping || entry.upload || entry.state !== 'monitoring' || !entry.desired || !prior.identity?.serialNumber
+      || prior.identityStatus !== 'identified' || ![...entry.subscribers.values()].includes(true)) return false;
+    for (const [listener, recover] of entry.subscribers) if (!recover) entry.subscribers.delete(listener);
+    entry.observation = observation;
+    entry.recovery = prior;
+    this.set(entry, 'disconnected', 'DEVICE_DISCONNECTED', 'Waiting for a fresh observation of the same USB device.');
+    void this.closeConnection(entry).catch(() => {});
+    return true;
+  }
+  private refuseRecovery(entry: Entry): void {
+    entry.desired = false;
+    this.set(entry, 'blocked', 'TARGET_AMBIGUOUS', 'Serial recovery requires the same uniquely identified USB device. Select the target again.');
+  }
   private async open(entry: Entry, expected: string): Promise<void> {
     if (entry.connection) return;
     if (entry.opening) return entry.opening;
     this.reserve(entry);
+    const recovering = !!entry.recovery;
     entry.opening = (async () => {
       try {
         const observation = copyObservation(this.current(entry.observation.deviceId, expected).observation);
         const connection = await this.transport.open({ path: canonicalTransportPath(observation.transportPath), baudRate: entry.baudRate!, dataBits: 8, stopBits: 1, parity: 'none' });
         entry.connection = connection;
         entry.disposeData = connection.onData(bytes => {
-          for (const listener of [...entry.subscribers]) {
+          if (entry.connection !== connection || entry.recovery) return;
+          for (const listener of [...entry.subscribers.keys()]) {
             try { listener(bytes.slice()); } catch { entry.subscribers.delete(listener); this.set(entry, 'blocked', 'INTERNAL_ERROR', 'A serial subscriber failed; inspect its capture result.'); }
           }
         });
         entry.disposeDisconnect = connection.onDisconnect(error => {
+          if (entry.connection !== connection) return;
+          const prior = entry.observation;
+          const disconnected = { ...prior, observationId: randomUUID(), observedAt: new Date().toISOString(), connected: false };
+          if (this.beginMonitorRecovery(entry, prior, disconnected)) return;
           entry.desired = false;
           const externalUploadStarted = entry.state === 'uploading';
           this.set(entry, externalUploadStarted ? 'outcome-unknown' : 'blocked', externalUploadStarted ? 'OUTCOME_UNKNOWN' : 'DEVICE_BUSY', error ? 'Serial transport disconnected unexpectedly.' : 'Serial transport disconnected.');
           void this.closeConnection(entry).catch(() => {});
         });
         this.current(entry.observation.deviceId, expected);
-        if (!entry.desired || this.stopping) { await this.closeConnection(entry); throw new WorkbenchError('DEVICE_BUSY', 'Monitoring was stopped before the serial open completed.'); }
+        if (!entry.desired || this.stopping || ['blocked', 'outcome-unknown'].includes(entry.state)) {
+          await this.closeConnection(entry);
+          if (recovering && !entry.desired && entry.state === 'reconnecting') {
+            this.set(entry, entry.observation.connected ? 'available' : 'disconnected');
+            return;
+          }
+          throw new WorkbenchError('DEVICE_BUSY', 'Monitoring became unavailable before the serial open completed.');
+        }
         this.set(entry, 'monitoring');
       } catch (error) {
         if (entry.connection) { try { await this.closeConnection(entry); } catch {} }
         if (!entry.connection && !entry.upload) this.release(entry);
-        this.set(entry, 'blocked', error instanceof WorkbenchError ? error.code : 'DEVICE_BUSY', 'Serial port could not be opened or identity changed. Inspect external port contention and current selection.');
+        if (entry.state !== 'outcome-unknown') this.set(entry, 'blocked', error instanceof WorkbenchError ? error.code : 'DEVICE_BUSY', 'Serial port could not be opened or identity changed. Inspect external port contention and current selection.');
         throw error instanceof WorkbenchError ? error : new WorkbenchError('DEVICE_BUSY', 'Serial port open failed; another application may own it.');
       }
     })();
@@ -253,12 +322,13 @@ export class DeviceCoordinator {
     try {
       await Promise.race([entry.closing, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new WorkbenchError('TIMEOUT', 'Serial close was not observed; the port lease remains blocked.')), this.closeTimeoutMs); })]);
     } catch (error) {
-      this.set(entry, 'blocked', error instanceof WorkbenchError ? error.code : 'DEVICE_BUSY', 'Serial handle release was not confirmed; no uploader may start.');
+      if (entry.state !== 'outcome-unknown') this.set(entry, 'blocked', error instanceof WorkbenchError ? error.code : 'DEVICE_BUSY', 'Serial handle release was not confirmed; no uploader may start.');
       throw error instanceof WorkbenchError ? error : new WorkbenchError('DEVICE_BUSY', 'Serial handle release failed.');
     } finally { clearTimeout(timer); }
   }
   private snapshot(entry: Entry): DeviceSnapshot { return { observation: copyObservation(entry.observation), state: entry.state, ...(entry.problem ? { problem: { ...entry.problem } } : {}) }; }
   private set(entry: Entry, state: DeviceState, code?: string, message?: string): void {
+    if (state !== 'disconnected' && state !== 'reconnecting') entry.recovery = undefined;
     entry.state = state; entry.problem = code ? { code, message: message! } : undefined; this.changed(entry);
   }
   private changed(entry: Entry): void {

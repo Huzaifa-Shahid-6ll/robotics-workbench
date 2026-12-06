@@ -184,6 +184,64 @@ test('external contention and unexpected disconnect remain blocked with no synth
   await coordinator.shutdown();
 });
 
+test('monitor-only recovery waits for handle closure and drops non-recovering subscribers', async () => {
+  const transport = new FakeSerialTransport(true);
+  const coordinator = new DeviceCoordinator(transport);
+  const prior = observation();
+  coordinator.observe(prior);
+  const displayed: number[] = [], captured: number[] = [];
+  const monitor = await coordinator.monitor({ ...request(prior), recoverOnDisconnect: true }, bytes => displayed.push(bytes[0]));
+  const capture = await coordinator.monitor(request(prior), bytes => captured.push(bytes[0]));
+  transport.emit('COM3', Uint8Array.of(1));
+
+  coordinator.observe({ ...prior, observationId: randomUUID(), connected: false });
+  const connection = transport.connection('COM3');
+  await connection.closeStarted;
+  const returned = { ...prior, observationId: randomUUID() };
+  coordinator.observe(returned);
+  await coordinator.recoverMonitor(prior.deviceId);
+  assert.equal(coordinator.status(prior.deviceId)[0].state, 'disconnected');
+  assert.equal(transport.connections.length, 1);
+  await assert.rejects(monitor.send(Uint8Array.of(2)), { code: 'DEVICE_BUSY' });
+  await assert.rejects(coordinator.withUpload(upload(returned), async () => assert.fail('Uploader crossed the recovery boundary')), { code: 'DEVICE_BUSY' });
+
+  transport.finishPendingCloses();
+  await new Promise<void>(resolve => setImmediate(resolve));
+  await coordinator.recoverMonitor(prior.deviceId);
+  assert.equal(coordinator.status(prior.deviceId)[0].state, 'monitoring');
+  assert.deepEqual(transport.trace, ['open-request:COM3', 'open:COM3', 'close-request:COM3', 'close:COM3', 'open-request:COM3', 'open:COM3']);
+  transport.emit('COM3', Uint8Array.of(3));
+  assert.deepEqual(displayed, [1, 3]);
+  assert.deepEqual(captured, [1]);
+  await capture.close();
+  assert.equal(transport.connection('COM3').closed, false);
+  await monitor.close();
+  await coordinator.shutdown();
+});
+
+test('closing the last monitor during recovery waits for the new handle to close', async () => {
+  const transport = new FakeSerialTransport();
+  const reopen = deferred();
+  const coordinator = new DeviceCoordinator({ async open(options) {
+    if (transport.connections.length) await reopen.promise;
+    return transport.open(options);
+  } });
+  const prior = observation();
+  coordinator.observe(prior);
+  const monitor = await coordinator.monitor({ ...request(prior), recoverOnDisconnect: true }, () => {});
+  transport.disconnect('COM3');
+  await new Promise<void>(resolve => setImmediate(resolve));
+  coordinator.observe({ ...prior, observationId: randomUUID() });
+  const recovering = coordinator.recoverMonitor(prior.deviceId);
+  assert.equal(coordinator.status(prior.deviceId)[0].state, 'reconnecting');
+  const closing = monitor.close().then(() => assert.ok(transport.connections.every(connection => connection.closed)));
+  reopen.resolve();
+  await Promise.all([recovering, closing]);
+  assert.equal(transport.connections.length, 2);
+  assert.equal(coordinator.status(prior.deviceId)[0].state, 'available');
+  await coordinator.shutdown();
+});
+
 test('shutdown during asynchronous preflight cannot launch a new external upload', async () => {
   const transport = new FakeSerialTransport(); const coordinator = new DeviceCoordinator(transport); const value = observation(); coordinator.observe(value);
   const ready = deferred(), proceed = deferred(); let uploads = 0;

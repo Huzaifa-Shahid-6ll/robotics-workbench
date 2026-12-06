@@ -52,6 +52,8 @@ export class HardwareService {
 
   private readonly arduinoConfigPath?: string;
   private readonly standaloneSerial?: StandaloneSerial;
+  private discoverySequence = 0;
+  private appliedDiscoverySequence = 0;
 
   constructor(readonly project: ProjectService, private readonly arduinoPath: string, nativeBindingPath?: string, options?: { arduino?: ArduinoPort; transport?: SerialTransport; arduinoConfigPath?: string }) {
     const data = new ProjectFiles(project.store.dataRoot);
@@ -62,6 +64,7 @@ export class HardwareService {
     this.devices = new DeviceCoordinator(options?.transport ?? new NativeSerialTransport(nativeBindingPath, undefined, !!this.arduinoConfigPath), { onState: snapshot => {
       if (this.lastDeviceStates.get(snapshot.observation.deviceId) === snapshot.state) return;
       this.lastDeviceStates.set(snapshot.observation.deviceId, snapshot.state);
+      if (snapshot.state === 'disconnected') this.standaloneSerial?.noteDisconnect(snapshot.observation.deviceId);
       for (const recorder of this.captures.values()) if (recorder.snapshot().deviceId === snapshot.observation.deviceId) {
         if (snapshot.state === 'releasing-monitor') recorder.boundary('upload');
         else if (['disconnected', 'blocked', 'outcome-unknown'].includes(snapshot.state)) recorder.failCapture(new WorkbenchError('DEVICE_DISCONNECTED', 'Capture ended after the selected device became unavailable; retained bytes are partial evidence.'));
@@ -262,18 +265,24 @@ export class HardwareService {
   }
 
   async discover(): Promise<DeviceSnapshot[]> {
-    const ports = await this.arduino.discover(), old = this.devices.status(), found = new Set<string>();
+    const sequence = ++this.discoverySequence;
+    const ports = await this.arduino.discover();
+    if (sequence < this.appliedDiscoverySequence) return this.devices.status();
+    this.appliedDiscoverySequence = sequence;
+    const old = this.devices.status(), found = new Set<string>();
     const history = this.project.store.listRecords<{ kind?: string; snapshot?: DeviceSnapshot }>('observations', this.project.projectId);
     for (const port of ports) {
-      canonicalTransportPath(port.address);
+      const path = canonicalTransportPath(port.address);
       const serialNumber = port.properties.serialNumber ?? port.properties.serial_number;
       const identity = { ...(serialNumber ? { serialNumber } : {}), ...(port.properties.vid ? { vid: port.properties.vid } : {}), ...(port.properties.pid ? { pid: port.properties.pid } : {}) };
-      const connected = old.find(item => item.observation.connected && canonicalTransportPath(item.observation.transportPath) === canonicalTransportPath(port.address) && canonicalJson(item.observation.identity ?? {}) === canonicalJson(identity));
-      const unique = serialNumber && ports.filter(item => (item.properties.serialNumber ?? item.properties.serial_number) === serialNumber && item.properties.vid === identity.vid && item.properties.pid === identity.pid).length === 1;
-      const prior = unique ? history.map(item => item.snapshot).filter((item): item is DeviceSnapshot => !!item).find(item => item.observation.identity?.serialNumber === serialNumber && item.observation.identity?.vid === identity.vid && item.observation.identity?.pid === identity.pid) : undefined;
-      const deviceId = connected?.observation.deviceId ?? prior?.observation.deviceId ?? randomUUID();
-      const status = unique ? 'identified' : serialNumber ? 'ambiguous' : connected?.observation.identityStatus ?? 'ambiguous';
-      const same = connected && connected.observation.identityStatus === status;
+      const connected = old.find(item => item.observation.connected && canonicalTransportPath(item.observation.transportPath) === path && canonicalJson(item.observation.identity ?? {}) === canonicalJson(identity));
+      const uniquePath = ports.filter(item => canonicalTransportPath(item.address) === path).length === 1;
+      const unique = uniquePath && serialNumber && ports.filter(item => (item.properties.serialNumber ?? item.properties.serial_number) === serialNumber && item.properties.vid === identity.vid && item.properties.pid === identity.pid).length === 1;
+      const prior = unique ? history.map(item => item.snapshot).find(item => item?.observation.identityStatus === 'identified' && item.observation.identity?.serialNumber === serialNumber && item.observation.identity?.vid === identity.vid && item.observation.identity?.pid === identity.pid) : undefined;
+      const currentId = connected?.observation.identityStatus === 'identified' ? connected.observation.deviceId : undefined;
+      const deviceId = currentId ?? prior?.observation.deviceId ?? connected?.observation.deviceId ?? randomUUID();
+      const status = unique || (uniquePath && !serialNumber && connected?.observation.identityStatus === 'identified') ? 'identified' : 'ambiguous';
+      const same = connected && connected.observation.deviceId === deviceId && connected.observation.identityStatus === status;
       const observation = { deviceId, observationId: same ? connected.observation.observationId : randomUUID(), transportPath: port.address, observedAt: same ? connected.observation.observedAt : new Date().toISOString(), connected: true, identityStatus: status, identity } as const;
       this.devices.observe(observation); found.add(deviceId);
       if (this.unreconciledUploads(deviceId).length) this.devices.markOutcomeUnknown(deviceId);

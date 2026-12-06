@@ -36,8 +36,11 @@ test('pinned native monitor and plotter messages accept fixed defaults, change b
   assert.equal(dirname(output), fixture);
 
   const requests = [];
+  const states = [];
   let failSend = true;
   let activeSession;
+  let state = 'monitoring';
+  let bytes = '';
   const backend = { async requestProject(method, params) {
     assert.equal(method, 'standalone.serial');
     requests.push(params);
@@ -52,10 +55,10 @@ test('pinned native monitor and plotter messages accept fixed defaults, change b
         return { sent: true };
       default:
         if (activeSession !== params.sessionId) throw Error('NOT_FOUND: companion monitor has not finished opening');
-        return { state: 'monitoring', bytes: '', omittedBytes: 0 };
+        return { state, bytes, omittedBytes: 0 };
     }
   } };
-  const stream = new RoboticsSerialStream(backend, () => {});
+  const stream = new RoboticsSerialStream(backend, state => states.push(state));
   t.after(() => stream.destroy());
   const write = request => new Promise((accept, reject) => stream.write(request, error => error ? reject(error) : accept()));
   const configure = settings => {
@@ -84,8 +87,34 @@ test('pinned native monitor and plotter messages accept fixed defaults, change b
   await write(new MonitorRequest().setUpdatedConfiguration(configure({ baudrate: '115200' })));
   assert.deepEqual(requests.filter(item => item.action === 'open').map(item => item.baudRate), [9600, 115200]);
   stream.resume();
-  const ended = once(stream, 'end');
-  await write(new MonitorRequest().setClose(true));
-  await ended;
+
+  const originalSession = activeSession;
+  state = 'disconnected';
+  failSend = true;
+  await waitFor(() => states.includes('disconnected'));
+  await assert.rejects(stream.sendUser('unplugged'), /DEVICE_BUSY/);
+  state = 'monitoring';
+  failSend = false;
+  const recovered = once(stream, 'data');
+  bytes = Buffer.from('returned').toString('base64');
+  await waitFor(() => states.at(-1) === 'monitoring');
+  const [returned] = await recovered;
+  assert.equal(Buffer.from(returned.getRxData_asU8()).toString(), 'returned');
+  assert.equal(activeSession, originalSession);
+  assert.deepEqual(states.slice(-2), ['disconnected', 'monitoring']);
+  assert.equal(requests.filter(item => item.action === 'send').length, 2);
+  await stream.sendUser('new explicit write');
+  assert.equal(requests.filter(item => item.action === 'send').length, 3);
+  const closed = new Promise(resolve => stream.once('close', resolve));
+  stream.once('error', () => {});
+  await assert.rejects(write(new MonitorRequest().setUpdatedConfiguration(configure({ baudrate: '57600' }))), /Select the current serial port again/);
+  await closed;
+  assert.equal(requests.filter(item => item.action === 'open').length, 2);
   assert.equal(requests.filter(item => item.action === 'close').length, 2);
 });
+
+async function waitFor(condition) {
+  const deadline = Date.now() + 2000;
+  while (!condition() && Date.now() < deadline) await delay(10);
+  assert.ok(condition(), 'Expected native monitor state was not observed.');
+}
