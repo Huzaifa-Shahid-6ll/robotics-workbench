@@ -64,7 +64,8 @@
   "overrides": {
     "@vscode/vsce": {
       "minimatch": "11.0.10"
-    }
+    },
+    "cross-spawn": "7.1.1"
   },
   "license": "MIT"
 }
