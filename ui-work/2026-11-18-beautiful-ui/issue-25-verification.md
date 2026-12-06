@@ -53,3 +53,7 @@ Local evidence under `artifacts/` is ignored by Git. These checks produced the f
 | `robotics-workbench-0.1.0.vsix` | `0b1824873edbcdccdb2156ebe8181d9e56a922330799784138d7524c89ec37f4` |
 
 The 2026-12-06 independent Sol follow-up approved the three fixes at **9.6/10** after reviewing `396c328..4035a24`. That score covers the source, browser fixtures and VSIX. The clean public integration at `fdbdc69` also passed `npm run package` and all 16 checks in `node scripts/ui/agent-qa.mjs`. The packaged standalone smoke and three-provider review remain open in the project tracker.
+
+Gemini independently approved the issue fixes at **9.1/10** for the same browser and VSIX scope. Its review rechecked all 32 provenance hashes and flagged expanded activity coverage at 320 px and 200% text. The follow-up lets the activity chip grow with its text and exercises both cases with the long activity expanded. All 17 Agent Screen checks passed with the pinned Tailwind `4.1.18` build. The result record SHA-256 is `14394fed3137c6f30e9198ef5512cb0dadbb02a1be207f03bbe0032d5544356c`. Claude was unavailable for the third review.
+
+The post-audit `a97b173` Windows CI candidate passed 450 tests and its 295-file VSIX inspection. The exact downloaded VSIX had SHA-256 `54f9cdeb18e94ca54f7d6416f4199938c89a8eb0b0a31625b1bc12fb81052ffc` and passed installed trusted and restricted checks with companion exit observed. [Hosted run](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/runs/47627535912)
