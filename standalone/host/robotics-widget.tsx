@@ -16,17 +16,20 @@ import { RoboticsAgentService, roboticsAgentPath } from '../common/robotics-agen
 import { RoboticsEngineeringService, roboticsEngineeringPath } from '../common/robotics-engineering-protocol';
 import { RoboticsWiringService, roboticsWiringPath } from '../common/robotics-wiring-protocol';
 import { RoboticsTelemetryService, roboticsTelemetryPath } from '../common/robotics-telemetry-protocol';
+import { RoboticsRecoveryService, roboticsRecoveryPath } from '../common/robotics-recovery-protocol';
 import { BoardsServiceProvider } from './boards/boards-service-provider';
 import { VerifySketch } from './contributions/verify-sketch';
+import { DialogService } from './dialog-service';
 import { ArduinoMenus } from './menu/arduino-menus';
 import { CurrentSketch, SketchesServiceClientImpl } from './sketches-service-client-impl';
 import { RoboticsDocuments } from './robotics-documents';
-import { RoboticsDocumentSave } from './robotics-document-save';
+import { documentFileKey, RoboticsDocumentSave } from './robotics-document-save';
 import { bindRoboticsShell, RoboticsShell, RoboticsShellNavigation, type RoboticsActivity, isRoboticsActivity } from './robotics-shell';
 import { RoboticsAgentPanel } from './robotics-agent-panel';
 import { RoboticsEngineeringWorkspace } from './robotics-engineering';
 import { RoboticsWiringPanel, wiringSketchUri } from './robotics-wiring-panel';
 import { RoboticsTelemetryPanel } from './robotics-telemetry-panel';
+import { RoboticsRecoveryPanel } from './robotics-recovery-panel';
 import '../../src/browser/robotics-widget.css';
 import '../../src/browser/robotics-tokens.css';
 import '../../src/browser/robotics-wiring.css';
@@ -50,11 +53,14 @@ class RoboticsWidget extends ReactWidget {
   @inject(RoboticsEngineeringService) private readonly engineering: RoboticsEngineeringService;
   @inject(RoboticsWiringService) private readonly wiring: RoboticsWiringService;
   @inject(RoboticsTelemetryService) private readonly telemetry: RoboticsTelemetryService;
+  @inject(RoboticsRecoveryService) private readonly recovery: RoboticsRecoveryService;
+  @inject(DialogService) private readonly dialogs: DialogService;
   @inject(MonacoTextModelService) private readonly sourceModels: MonacoTextModelService;
   @inject(WorkspaceService) private readonly workspace: WorkspaceService;
 
   private activity: RoboticsActivity = 'Code';
   private agentOpen = false;
+  private recoveryOpen = false;
   private sketch?: CurrentSketch;
   private draft?: string;
   private status: RoboticsStatus = { state: 'idle' };
@@ -123,6 +129,25 @@ class RoboticsWidget extends ReactWidget {
     this.workspace.workspace?.resource,
     this.workspace.tryGetRoots().map(root => root.resource),
   );
+
+  private recoveryProjectId(): string | undefined {
+    const project = this.status.state === 'ready' ? this.status.managedProject : undefined;
+    const workspace = this.workspace.workspace?.resource;
+    if (!project || !workspace || workspace.scheme !== 'file' || workspace.authority || workspace.query || workspace.fragment) return undefined;
+    const root = documentFileKey(new URI(project.rootUri));
+    if (documentFileKey(workspace) !== root ||
+      !this.workspace.tryGetRoots().some(({ resource }) => documentFileKey(resource) === root)) return undefined;
+    return project.projectId;
+  }
+
+  private pickDiagnosticDestination = async (): Promise<string | undefined> => {
+    const { canceled, filePath } = await this.dialogs.showSaveDialog({
+      title: 'Save reviewed diagnostics',
+      defaultPath: 'workbench-diagnostics.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    return canceled ? undefined : filePath;
+  };
 
   private hasDirtyCad(paths: string[]): boolean {
     return this.sourceModels.models.some(model => model.dirty &&
@@ -265,6 +290,13 @@ class RoboticsWidget extends ReactWidget {
         <p>{status.state === 'ready' && status.mode === 'standalone-shared'
           ? 'This managed project shares compile, upload, and serial admission with the companion.'
           : 'Arduino owns native hardware controls. Compiler details appear in Arduino Output and the editor.'}</p>
+        {this.reviewEnabled && <>
+          <button type="button" aria-expanded={this.recoveryOpen} onClick={() => { this.recoveryOpen = !this.recoveryOpen; this.update(); }}>
+            {this.recoveryOpen ? 'Hide setup and recovery' : 'Setup and recovery'}
+          </button>
+          {this.recoveryOpen && <RoboticsRecoveryPanel service={this.recovery} projectId={this.recoveryProjectId()}
+            pickDiagnosticDestination={this.pickDiagnosticDestination} onReconnect={() => { void this.refresh(); }} />}
+        </>}
         {this.reviewEnabled && sketch && <>
           <button type="button" aria-expanded={this.agentOpen} onClick={() => { this.agentOpen = !this.agentOpen; this.update(); }}>
             {this.agentOpen ? 'Hide agent' : 'Show agent'}
@@ -309,6 +341,9 @@ export function bindRoboticsFrontend(bind: interfaces.Bind): void {
   ).inSingletonScope();
   bind(RoboticsTelemetryService).toDynamicValue(({ container }) =>
     WebSocketConnectionProvider.createProxy<RoboticsTelemetryService>(container, roboticsTelemetryPath)
+  ).inSingletonScope();
+  bind(RoboticsRecoveryService).toDynamicValue(({ container }) =>
+    WebSocketConnectionProvider.createProxy<RoboticsRecoveryService>(container, roboticsRecoveryPath)
   ).inSingletonScope();
   bind(RoboticsWidget).toSelf();
   bindViewContribution(bind, RoboticsView);

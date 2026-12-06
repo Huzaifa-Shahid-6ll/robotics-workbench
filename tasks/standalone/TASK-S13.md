@@ -1,6 +1,6 @@
 # TASK-S13 — Recover interrupted work and expose setup state
 
-**Status:** Bounded software boundary passed its fixtures. Native integration and acceptance are pending.
+**Status:** Setup and Recovery are integrated into the Windows host source. Packaged acceptance remains pending.
 
 **Requirements:** `REQ-ARCH-03`, `REQ-ARCH-05`, `REQ-UX-04`  
 **Dependencies:** [S09](TASK-S09.md), [S10](TASK-S10.md), [S11](TASK-S11.md), [S12](TASK-S12.md)  
@@ -32,6 +32,9 @@ valid current manifest for retained reads. Keep the companion's revision checks 
 mutations. Wire the dashboard, history and typed recovery actions to these routes.
 Use an explicit operator confirmation for a stopped uploader and the host's save
 picker for the local JSON destination after inspecting the sanitized preview.
+The Workbench panel opens Setup and Recovery from the status view. Scoped actions
+require the active workspace to match the managed project root. Diagnostic export
+opens Arduino's native save dialog after the redacted preview is shown.
 
 **Scope, expected changes and exclusions:** Standalone setup/settings/recovery views and command routing. No generic installer, cloud login requirement, silent repair or physical replay. Paths introduced by this task are proposals; named baseline paths are inspection or reuse points unless listed as write scope.
 
@@ -62,10 +65,14 @@ changedFiles:
   - scripts/standalone/retained-project-binding.test.mjs
   - standalone/host/robotics-backend.ts
   - standalone/host/robotics-protocol.ts
+  - standalone/host/robotics-widget.tsx
+  - standalone/host/robotics-recovery-panel.tsx
+  - standalone/host/robotics-recovery.css
   - standalone/host/robotics-recovery-protocol.ts
   - standalone/host/robotics-recovery-backend.ts
   - standalone/host/robotics-setup.ts
   - scripts/standalone/recovery.test.mjs
+  - scripts/standalone/recovery-panel.test.mjs
   - tasks/standalone/TASK-S13.md
 checks:
   - commandOrProcedure: node --test --test-reporter=tap scripts/standalone/recovery.test.mjs
@@ -80,8 +87,14 @@ checks:
   - commandOrProcedure: node --test scripts/standalone/recovery.test.mjs scripts/standalone/retained-project-binding.test.mjs
     result: passed
     evidence: Eight parent fixtures passed, including refusal of a stale companion instance, replacement data path and unrelated hardware effect.
+  - commandOrProcedure: node --test scripts/standalone/recovery-panel.test.mjs scripts/standalone/recovery.test.mjs scripts/standalone/retained-project-binding.test.mjs
+    result: passed
+    evidence: Twelve checks passed on Node 24.18.0, including three Edge browser scenarios for explicit reconnect, acknowledgment, and diagnostic preview and export.
+  - commandOrProcedure: node scripts/standalone/stage.mjs G:/rwb-native-stage-wiring-1206
+    result: passed
+    evidence: The combined host overlay and recovery frontend staged against the exact Arduino IDE pin.
 remainingGates:
-  - Wire native routes and WB23–WB27, including the existing project onboarding and archive and restore flows.
+  - Complete the remaining WB23–WB27 routes, including existing project onboarding and native archive and restore.
   - Verify native restarts, stale and corrupt manifests, pending drafts, busy port and storage or worker failures.
   - Verify native diagnostics picker and keyboard and screen-reader recovery on a packaged host.
   - Verify physical unplug and interruption behavior separately on an authorized device.

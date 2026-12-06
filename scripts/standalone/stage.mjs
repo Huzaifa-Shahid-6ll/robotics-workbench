@@ -78,6 +78,8 @@ for (const [target, name] of [
   ['browser', 'robotics-telemetry-panel.tsx'],
   ['browser', 'robotics-experiment-panel.tsx'],
   ['browser', 'robotics-telemetry.css'],
+  ['browser', 'robotics-recovery-panel.tsx'],
+  ['browser', 'robotics-recovery.css'],
   ['browser', 'robotics-shell.tsx'],
   ['browser', 'robotics-documents.ts'],
   ['browser', 'robotics-document-save.ts'],
