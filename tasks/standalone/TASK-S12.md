@@ -70,6 +70,9 @@ checks:
   - commandOrProcedure: node scripts/ui/documents-qa.mjs
     result: failed
     evidence: The legacy fixture returned DOCUMENT_EXTRACTION_TIMEOUT on both runs before browser checks. The repository document tests and focused standalone citation checks passed independently.
+  - commandOrProcedure: Run node scripts/ui/documents-qa.mjs with Node 24.18.0 and Edge in the clean 6776927 VSIX verification checkout, using a separate artifact directory.
+    result: passed
+    evidence: artifacts/standalone/s12-legacy-recheck-20261206/result.json records all 18 checks. SHA-256 084489a484496007ca9a99bd378fdb8af6c34de4ab957394666bc726e5e048f4. Extraction and rendering finished on the rerun. The cause of the earlier deadline remains unconfirmed.
   - commandOrProcedure: Open the packaged Windows host and use configured CAD and KiCad tools on a disposable managed sketch
     result: not-run
     evidence: Assigned to parent integration. The focused test uses staged files and synthetic receipts.
