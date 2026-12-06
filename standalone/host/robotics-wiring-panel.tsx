@@ -2,7 +2,7 @@ import * as React from '@theia/core/shared/react';
 import URI from '@theia/core/lib/common/uri';
 import { documentFileKey } from './robotics-document-save';
 import {
-  type Definition, type Endpoint, type PartDetail, type RoboticsWiringService, type Rule, type Stamp, type Subject,
+  type Definition, type Endpoint, type Part, type PartDetail, type RoboticsWiringService, type Rule, type Stamp, type Subject,
   type WiringAction, type WiringEdit, type WiringReview, type WiringSnapshot,
   isWiringReply, sameStamp,
 } from '../common/robotics-wiring-protocol';
@@ -34,12 +34,223 @@ type Review = { scope: string; stamp: Stamp; review: WiringReview };
 const unknownPart = 'Unresolved part';
 const notice = (error: unknown) => error instanceof Error ? error.message : 'Wiring action failed.';
 const blocking = (rule: Rule) => rule.severity === 'error' && rule.outcome === 'fail';
+const netName = (net: WiringSnapshot['nets'][number]) => net.label || 'Unnamed net';
+
+function endpointPin(snapshot: WiringSnapshot, part: Part, pinId: string): WiringSnapshot['pins'][string][number] | undefined {
+  const key = pinId.toLowerCase();
+  return snapshot.pins[part.componentId]?.find(pin => part.definition
+    ? pin.pinId.toLowerCase() === key || pin.aliases.some(alias => alias.toLowerCase() === key)
+    : pin.pinId === pinId);
+}
 
 function EndpointName({ endpoint, snapshot }: { endpoint: Endpoint; snapshot: WiringSnapshot }): React.ReactElement {
-  const part = snapshot.parts.find(part => part.componentId === endpoint.componentId);
-  const pin = snapshot.pins[endpoint.componentId]?.find(pin => pin.pinId === endpoint.pinId || pin.aliases.includes(endpoint.pinId));
-  return <span>{part?.label ?? 'Missing component'} / {pin?.label ?? endpoint.pinId}
+  const part = snapshot.parts.find(part => part.componentId.toLowerCase() === endpoint.componentId.toLowerCase());
+  const pin = part && endpointPin(snapshot, part, endpoint.pinId);
+  return <span>{part?.label ?? 'Missing component ' + endpoint.componentId} / {pin?.label ?? 'Unknown pin ' + endpoint.pinId}
     {pin && pin.pinId !== endpoint.pinId ? ' (' + endpoint.pinId + ')' : ''}</span>;
+}
+
+type DiagramBounds = { x: number; y: number; width: number; height: number };
+type Camera = { x: number; y: number; zoom: number };
+const componentWidth = 228;
+const netX = 420;
+const netWidth = 188;
+const pinHeight = 24;
+const diagramPadding = 16;
+const maxZoom = 2;
+
+function wiringDiagram(snapshot: WiringSnapshot) {
+  const partsById = new Map(snapshot.parts.map(part => [part.componentId.toLowerCase(), { part, pins: new Map<string, string>() }]));
+  const definitions = new Set(snapshot.catalog.map(item => JSON.stringify([item.definitionId, item.definitionVersion])));
+  const nets = snapshot.nets.map(net => {
+    let missing = 0;
+    const members: Endpoint[] = [];
+    for (const endpoint of net.members) {
+      const item = partsById.get(endpoint.componentId.toLowerCase());
+      if (!item) { missing++; continue; }
+      const { part, pins } = item;
+      const pin = endpointPin(snapshot, part, endpoint.pinId);
+      const pinId = pin?.pinId ?? endpoint.pinId;
+      pins.set(pinId, pin?.label ?? 'Unknown pin ' + pinId);
+      members.push({ componentId: part.componentId, pinId });
+    }
+    return { net, members, missing };
+  });
+  const anchors = new Map<string, Map<string, number>>();
+  let nextY = 0;
+  const parts = Array.from(partsById.values(), ({ part, pins: connectedPins }) => {
+    const pinAnchors = new Map<string, number>();
+    anchors.set(part.componentId, pinAnchors);
+    const pins = Array.from(connectedPins, ([id, label], index) => {
+      const y = 62 + index * pinHeight;
+      pinAnchors.set(id, nextY + y);
+      return { id, label, y };
+    });
+    const bounds = { x: 0, y: nextY, width: componentWidth, height: 55 + pins.length * pinHeight };
+    nextY += bounds.height + 20;
+    const resolved = part.definition && definitions.has(JSON.stringify([part.definition.definitionId, part.definition.definitionVersion]));
+    return { part, resolved, pins, bounds };
+  });
+  const netHeight = 52;
+  const netSpacing = netHeight + 20;
+  const height = Math.max(nextY - 20, nets.length * netSpacing - 20, netHeight);
+  const connections = nets.map(({ net, members, missing }, index) => {
+    const y = nets.length === 1 ? (height - netHeight) / 2 : index * (height - netHeight) / (nets.length - 1);
+    const bounds = { x: netX, y, width: netWidth, height: netHeight };
+    const branches = new Map<string, number>();
+    for (const { componentId, pinId } of members) {
+      const anchor = anchors.get(componentId)?.get(pinId);
+      if (anchor !== undefined) branches.set(componentId + ':' + pinId, anchor);
+    }
+    let top = y;
+    let bottom = y + netHeight;
+    for (const anchor of branches.values()) {
+      top = Math.min(top, anchor);
+      bottom = Math.max(bottom, anchor);
+    }
+    const focus = branches.size ? { x: 0, y: top - 10, width: netX + netWidth, height: bottom - top + 20 } : bounds;
+    return { net, missing, bounds, focus, branches };
+  });
+  return { parts, connections, bounds: { x: 0, y: 0, width: nets.length ? netX + netWidth : componentWidth, height } };
+}
+
+function DiagramLabel({ text, y, width }: { text: string; y: number; width: number }): React.ReactElement {
+  return <svg x={12} y={y} width={width - 24} height={20} overflow="hidden"><text y={15}>{text}</text></svg>;
+}
+
+function WiringDiagram({ snapshot, selection, select, hidden }: {
+  snapshot: WiringSnapshot; selection: Subject | undefined; select: (subject: Subject | undefined) => void; hidden: boolean;
+}): React.ReactElement {
+  const diagram = React.useMemo(() => wiringDiagram(snapshot), [snapshot]);
+  const [camera, setCamera] = React.useState<Camera>();
+  const [size, setSize] = React.useState({ width: 1, height: 1 });
+  const viewport = React.useRef<HTMLDivElement>(null);
+  const drag = React.useRef<{ pointerId: number; x: number; y: number; camera: Camera } | undefined>(undefined);
+  const descriptionId = React.useId();
+  const hasItems = diagram.parts.length > 0 || diagram.connections.length > 0;
+  React.useEffect(() => {
+    const element = viewport.current;
+    if (!element || hidden) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setSize({ width, height });
+    });
+    observer.observe(element);
+    return () => { observer.disconnect(); drag.current = undefined; };
+  }, [hidden, hasItems]);
+
+  function fit(bounds: DiagramBounds): Camera {
+    const zoom = Math.min(maxZoom, Math.max(1, size.width - 2 * diagramPadding) / bounds.width,
+      Math.max(1, size.height - 2 * diagramPadding) / bounds.height);
+    return { zoom, x: (size.width - bounds.width * zoom) / 2 - bounds.x * zoom,
+      y: (size.height - bounds.height * zoom) / 2 - bounds.y * zoom };
+  }
+  function boundAxis(offset: number, visible: number, content: number): number {
+    return content + 2 * diagramPadding <= visible ? (visible - content) / 2
+      : Math.max(visible - content - diagramPadding, Math.min(diagramPadding, offset));
+  }
+  function bounded(view: Camera): Camera {
+    return { zoom: view.zoom, x: boundAxis(view.x, size.width, diagram.bounds.width * view.zoom),
+      y: boundAxis(view.y, size.height, diagram.bounds.height * view.zoom) };
+  }
+  const all = fit(diagram.bounds);
+  const view = bounded(camera && camera.zoom >= all.zoom ? camera : all);
+  function zoomBy(factor: number): void {
+    const zoom = Math.min(maxZoom, Math.max(all.zoom, view.zoom * factor));
+    const ratio = zoom / view.zoom;
+    setCamera(bounded({ zoom, x: size.width / 2 - (size.width / 2 - view.x) * ratio,
+      y: size.height / 2 - (size.height / 2 - view.y) * ratio }));
+  }
+  function move(x: number, y: number): void {
+    setCamera(bounded({ ...view, x: view.x + x, y: view.y + y }));
+  }
+  const selected = selection?.kind === 'component' ? diagram.parts.find(item => item.part.componentId === selection.id)?.bounds
+    : diagram.connections.find(item => item.net.netId === selection?.id)?.focus;
+  return <section aria-label="Wiring diagram" hidden={hidden}>
+    {hasItems ? <>
+      <div className="rw-wiring-actions" role="group" aria-label="Diagram controls">
+        <button type="button" onClick={() => zoomBy(1 / 1.25)} disabled={view.zoom <= all.zoom}>Zoom out</button>
+        <button type="button" onClick={() => zoomBy(1.25)} disabled={view.zoom >= maxZoom}>Zoom in</button>
+        <button type="button" onClick={() => setCamera(undefined)}>Fit all</button>
+        <button type="button" onClick={() => selected && setCamera(bounded(fit(selected)))} disabled={!selected}>Fit selection</button>
+        <output aria-label="Diagram zoom">{Number((view.zoom * 100).toPrecision(3))}%</output>
+        <label>Inspect <select value={selected && selection ? selection.kind + ':' + selection.id : ''} onChange={event => {
+          const [kind, id] = event.currentTarget.value.split(':');
+          select(kind === 'component' || kind === 'net' ? { kind, id } : undefined);
+        }}>
+          <option value="">Select a component or net</option>
+          <optgroup label="Components">{snapshot.parts.map(part => <option key={part.componentId} value={'component:' + part.componentId}>{part.label}</option>)}</optgroup>
+          <optgroup label="Nets">{snapshot.nets.map(net => <option key={net.netId} value={'net:' + net.netId}>{netName(net)}</option>)}</optgroup>
+        </select></label>
+      </div>
+      <div className="rw-wiring-viewport" ref={viewport} role="region" aria-label="Intended wiring canvas" aria-describedby={descriptionId}
+        tabIndex={0} onKeyDown={event => {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          switch (event.key) {
+            case 'ArrowLeft': move(40, 0); break;
+            case 'ArrowRight': move(-40, 0); break;
+            case 'ArrowUp': move(0, 40); break;
+            case 'ArrowDown': move(0, -40); break;
+            case '+': case '=': zoomBy(1.25); break;
+            case '-': zoomBy(1 / 1.25); break;
+            case 'Home': setCamera(undefined); break;
+            default: return;
+          }
+          event.preventDefault();
+        }} onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, camera: view };
+        }} onPointerMove={event => {
+          const start = drag.current;
+          if (!start || start.pointerId !== event.pointerId) return;
+          const x = event.clientX - start.x;
+          const y = event.clientY - start.y;
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+            if (Math.hypot(x, y) < 4) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }
+          setCamera(bounded({ ...start.camera, x: start.camera.x + x, y: start.camera.y + y }));
+        }} onPointerUp={() => { drag.current = undefined; }} onPointerCancel={() => { drag.current = undefined; }}
+        onPointerLeave={event => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) drag.current = undefined; }}
+        onLostPointerCapture={() => { drag.current = undefined; }}>
+        <svg aria-hidden="true" width="100%" height="100%" viewBox={`0 0 ${size.width} ${size.height}`}>
+          <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
+            {diagram.connections.map(({ net, branches, bounds }) => <g key={net.netId} data-net-id={net.netId}
+              className="rw-wiring-branches" data-selected={selection?.kind === 'net' && selection.id === net.netId}
+              onClick={() => select({ kind: 'net', id: net.netId })}>
+              <title>{netName(net)}</title>
+              {Array.from(branches, ([endpoint, y]) => <path key={endpoint} data-endpoint={endpoint}
+                d={`M ${componentWidth},${y} C ${componentWidth + 72},${y} ${netX - 72},${bounds.y + 26} ${netX},${bounds.y + 26}`} />)}
+            </g>)}
+            {diagram.parts.map(({ part, resolved, pins, bounds }) => <g key={part.componentId} data-component-id={part.componentId}
+              className="rw-wiring-symbol" data-selected={selection?.kind === 'component' && selection.id === part.componentId}
+              transform={`translate(${bounds.x} ${bounds.y})`} onClick={() => select({ kind: 'component', id: part.componentId })}>
+              <title>{part.label}</title>
+              <rect width={bounds.width} height={bounds.height} rx={5} />
+              <DiagramLabel text={part.label} width={bounds.width} y={5} />
+              {!resolved && <DiagramLabel text="Identity unresolved" width={bounds.width} y={27} />}
+              {pins.map(pin => <g key={pin.id} data-pin-id={pin.id}>
+                <title>{pin.label + ' · ' + pin.id}</title>
+                <DiagramLabel text={pin.label} width={bounds.width - 8} y={pin.y - 11} />
+                <circle cx={bounds.width} cy={pin.y} r={4} />
+              </g>)}
+            </g>)}
+            {diagram.connections.map(({ net, missing, bounds }) => <g key={net.netId} data-net-id={net.netId}
+              className="rw-wiring-symbol" data-selected={selection?.kind === 'net' && selection.id === net.netId}
+              transform={`translate(${bounds.x} ${bounds.y})`} onClick={() => select({ kind: 'net', id: net.netId })}>
+              <title>{netName(net)}</title>
+              <rect width={bounds.width} height={bounds.height} rx={5} />
+              <DiagramLabel text={netName(net)} width={bounds.width} y={5} />
+              <DiagramLabel text={missing ? `Missing endpoints: ${missing}` : 'Intended net'} width={bounds.width} y={27} />
+              {net.members.length > missing && <circle cy={26} r={4} />}
+            </g>)}
+          </g>
+        </svg>
+      </div>
+      <p id={descriptionId}>Drag or use arrow keys to pan. Use the zoom controls or + and −. Home fits all.
+        {' '}Line crossings have no electrical meaning. Use the table to read connections or edit with the keyboard.</p>
+    </> : <p>No components or intended connections in the saved design.</p>}
+  </section>;
 }
 
 function Rules({ rules }: { rules: Rule[] }): React.ReactElement {
@@ -162,7 +373,8 @@ function PartFacts({ detail }: { detail: PartDetail | null }): React.ReactElemen
 export function RoboticsWiringPanel({ service, active, currentSketch, openModels }: Props): React.ReactElement {
   const scope = currentSketch();
   const [saved, setSaved] = React.useState<{ scope: string; snapshot: WiringSnapshot }>();
-  const [selection, select] = React.useState<Subject>();
+  const [selected, setSelected] = React.useState<{ scope: string; projectId: string; subject: Subject }>();
+  const [mode, setMode] = React.useState<'diagram' | 'table'>('diagram');
   const [detail, setDetail] = React.useState<{ id: string; stamp: Stamp; value: PartDetail | null }>();
   const [retainedDraft, setDraft] = React.useState<Draft>();
   const [retainedReview, setReview] = React.useState<Review>();
@@ -233,6 +445,10 @@ export function RoboticsWiringPanel({ service, active, currentSketch, openModels
   </section>;
 
   const snapshot = data;
+  const selection = selected?.scope === scope && selected.projectId === snapshot.stamp.projectId ? selected.subject : undefined;
+  function select(subject: Subject | undefined): void {
+    setSelected(subject && scope ? { scope, projectId: snapshot.stamp.projectId, subject } : undefined);
+  }
   const part = selection?.kind === 'component' ? snapshot.parts.find(part => part.componentId === selection.id) : undefined;
   const net = selection?.kind === 'net' ? snapshot.nets.find(net => net.netId === selection.id) : undefined;
   const parts = snapshot.parts.filter(part => {
@@ -252,6 +468,7 @@ export function RoboticsWiringPanel({ service, active, currentSketch, openModels
     <p>{snapshot.name} · Intended wiring · Revision {snapshot.stamp.projectRevision}</p>
     {problem && <p role="alert">{problem}</p>}
     {status && <p role="status">{status}</p>}
+    {!available && !busy && <p>Showing the last loaded revision. Refresh the saved design to resume editing.</p>}
     <div className="rw-wiring-actions">
       <button type="button" onClick={refresh} disabled={busy}>Refresh saved design</button>
       <button type="button" disabled={!editable} onClick={() => startEdit({ kind: 'add-part', label: '', definition: null })}>Add component</button>
@@ -260,7 +477,13 @@ export function RoboticsWiringPanel({ service, active, currentSketch, openModels
       })}>New net</button>
       {snapshot.canUndo && <button type="button" disabled={!editable} onClick={() => startEdit({ kind: 'undo' })}>Undo last wiring change</button>}
     </div>
-    <div className="rw-wiring-lists">
+    <div className="rw-wiring-actions" role="group" aria-label="Wiring view">
+      <button type="button" aria-pressed={mode === 'diagram'} onClick={() => setMode('diagram')}>Diagram</button>
+      <button type="button" aria-pressed={mode === 'table'} onClick={() => setMode('table')}>Table</button>
+    </div>
+    <WiringDiagram key={scope + ':' + snapshot.stamp.projectId} snapshot={snapshot} selection={selection}
+      select={select} hidden={!active || mode !== 'diagram'} />
+    <div className="rw-wiring-lists" hidden={mode !== 'table'}>
       <div>
         <div className="rw-wiring-actions">
           <label>Search components <input type="search" value={query} onChange={event => search(event.currentTarget.value)} /></label>
@@ -278,7 +501,7 @@ export function RoboticsWiringPanel({ service, active, currentSketch, openModels
             const validation = rules.some(blocking) ? 'Error' : rules.some(rule => rule.outcome === 'fail') ? 'Warning'
               : !model || rules.some(rule => rule.outcome === 'not-checked') ? 'Unknown' : 'No known issue';
             return <tr key={part.componentId}>
-              <td><button type="button" aria-pressed={selection?.id === part.componentId}
+              <td><button type="button" aria-pressed={selection?.kind === 'component' && selection.id === part.componentId}
                 onClick={() => select({ kind: 'component', id: part.componentId })}>{part.label}</button></td>
               <td>{model?.label ?? unknownPart}</td><td>{part.role ?? '—'}</td><td>{validation}</td>
             </tr>;
@@ -291,8 +514,8 @@ export function RoboticsWiringPanel({ service, active, currentSketch, openModels
           <caption>Intended connections</caption>
           <thead><tr><th scope="col">Net</th><th scope="col">Endpoints</th></tr></thead>
           <tbody>{snapshot.nets.map(net => <tr key={net.netId}>
-            <td><button type="button" aria-pressed={selection?.id === net.netId}
-              onClick={() => select({ kind: 'net', id: net.netId })}>{net.label || 'Unnamed net'}</button></td>
+            <td><button type="button" aria-pressed={selection?.kind === 'net' && selection.id === net.netId}
+              onClick={() => select({ kind: 'net', id: net.netId })}>{netName(net)}</button></td>
             <td><ul>{net.members.map((endpoint, index) => <li key={endpoint.componentId + ':' + endpoint.pinId + ':' + index}>
               <EndpointName endpoint={endpoint} snapshot={snapshot} />
             </li>)}</ul></td>
@@ -325,8 +548,11 @@ export function RoboticsWiringPanel({ service, active, currentSketch, openModels
       {detail?.id === part.componentId && sameStamp(detail.stamp, snapshot.stamp) && <PartFacts detail={detail.value} />}
     </section>}
     {net && <section aria-label="Selected connection">
-      <h4>{net.label || 'Unnamed net'}</h4>
+      <h4>{netName(net)}</h4>
       <p>Net ID <code>{net.netId}</code></p>
+      <ul>{net.members.map((endpoint, index) => <li key={endpoint.componentId + ':' + endpoint.pinId + ':' + index}>
+        <EndpointName endpoint={endpoint} snapshot={snapshot} />
+      </li>)}</ul>
       <div className="rw-wiring-actions">
         <button type="button" disabled={!editable} onClick={() => startEdit({
           kind: 'set-net', netId: net.netId, label: net.label ?? '', members: net.members,

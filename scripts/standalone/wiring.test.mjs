@@ -71,7 +71,7 @@ const { manifestEditorOpen, wiringSketchUri } = await loadOverlay('robotics-wiri
   '../common/robotics-wiring-protocol': protocol,
 });
 
-function fixture(t) {
+function fixture(t, configure = () => {}) {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), 'rwb-standalone-wiring-')));
   const root = join(temp, 'Fixture');
   const other = join(temp, 'Other');
@@ -99,6 +99,7 @@ function fixture(t) {
   manifest.codeBindings = [];
   manifest.documents = [];
   manifest.sketches = [{ ...manifest.sketches[0], path: '.' }];
+  configure(manifest, { board, sensor, candidate });
   const file = join(root, projectFile);
   const start = JSON.stringify(manifest, null, 2).replaceAll('\n', '\r\n') + '\r\n';
   writeFileSync(file, start);
@@ -269,10 +270,8 @@ test('selection and scope surface unknown definitions and refuse stale workspace
 });
 
 const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-test('keyboard table creates an intended net through visible review and explicit commit', {
-  skip: !existsSync(edge) && 'Windows Edge browser fixture is unavailable.',
-}, async t => {
-  const f = fixture(t);
+const edgeOptions = { skip: !existsSync(edge) && 'Windows Edge browser fixture is unavailable.' };
+async function openWiringPanel(t, f, viewport) {
   const { chromium } = require('playwright');
   const bundle = await build({
     absWorkingDir: root,
@@ -281,10 +280,15 @@ test('keyboard table creates an intended net through visible review and explicit
         import * as React from 'react';
         import { createRoot } from 'react-dom/client';
         import { RoboticsWiringPanel } from './standalone/host/robotics-wiring-panel';
-        createRoot(document.querySelector('main')).render(React.createElement(RoboticsWiringPanel, {
-          active: true, service: { request: window.invokeWiring },
-          currentSketch: () => ${JSON.stringify(pathToFileURL(f.root).href)}, openModels: () => [],
-        }));
+        function Fixture() {
+          const [active, setActive] = React.useState(true);
+          window.setWiringActive = setActive;
+          return React.createElement(RoboticsWiringPanel, {
+            active, service: { request: window.invokeWiring },
+            currentSketch: () => ${JSON.stringify(pathToFileURL(f.root).href)}, openModels: () => [],
+          });
+        }
+        createRoot(document.querySelector('main')).render(React.createElement(Fixture));
       `,
       resolveDir: root,
     },
@@ -303,11 +307,13 @@ test('keyboard table creates an intended net through visible review and explicit
   });
   const browser = await chromium.launch({ executablePath: edge, headless: true, args: ['--disable-background-networking'] });
   t.after(() => browser.close());
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => t.diagnostic(error.message));
   await page.exposeFunction('invokeWiring', value => f.adapter.request(value));
-  await page.setContent('<main></main>');
+  await page.setContent('<main class="rw-spike"></main>');
+  await page.addStyleTag({ path: join(overlay, 'robotics-widget.css') });
+  await page.addStyleTag({ path: join(overlay, 'robotics-wiring.css') });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
 
   const activate = async name => {
@@ -317,6 +323,13 @@ test('keyboard table creates an intended net through visible review and explicit
     await button.focus();
     await page.keyboard.press('Enter');
   };
+  return { page, activate };
+}
+
+test('keyboard table creates an intended net through visible review and explicit commit', edgeOptions, async t => {
+  const f = fixture(t);
+  const { page, activate } = await openWiringPanel(t, f);
+  await activate('Table');
   await activate('New net');
   await page.getByRole('textbox', { name: 'Net label' }).focus();
   await page.keyboard.type('Keyboard fixture net');
@@ -339,8 +352,114 @@ test('keyboard table creates an intended net through visible review and explicit
   await review.waitFor();
   assert.match(await review.innerText(), /Keyboard fixture net/);
   assert.equal(f.current(), f.start);
+  await activate('Diagram');
+  assert.equal(await page.getByRole('combobox', { name: 'Inspect' }).locator('optgroup[label="Nets"] option').count(), 0);
   await activate('Commit reviewed design');
+  await page.getByRole('combobox', { name: 'Inspect' }).locator('optgroup[label="Nets"] option').waitFor({ state: 'attached' });
+  await activate('Table');
   await page.getByRole('button', { name: 'Keyboard fixture net', exact: true }).waitFor();
   assert.equal(JSON.parse(f.current()).nets[0].label, 'Keyboard fixture net');
   assert.equal(f.state.writes, 1);
+});
+
+test('diagram projects saved nets, shares selection, and bounds pointer and keyboard navigation', edgeOptions, async t => {
+  const longLabel = 'Provisional sensor with a label long enough to exceed the symbol width';
+  const f = fixture(t, (design, { board, sensor, candidate }) => {
+    design.components.find(part => part.componentId === sensor).label = longLabel;
+    const intent = { designState: 'proposed', sourceRefs: [] };
+    design.nets = [
+      { netId: randomUUID(), label: 'Shared intended net', members: [
+        { componentId: board.toUpperCase(), pinId: 'a0' }, { componentId: sensor, pinId: 'sig' }, { componentId: candidate, pinId: 'SIG' },
+      ], intent },
+      { netId: randomUUID(), label: 'Other intended net', members: [
+        { componentId: board, pinId: 'D8' }, { componentId: sensor, pinId: 'sig2' },
+      ], intent },
+    ];
+  });
+  const [savedNet, otherNet] = f.manifest.nets;
+  const { page, activate } = await openWiringPanel(t, f, { width: 412, height: 820 });
+  const canvas = page.getByRole('region', { name: 'Intended wiring canvas' });
+  const scene = canvas.locator('svg > g[transform]').first();
+  const camera = () => scene.getAttribute('transform');
+  const zoom = page.getByRole('status', { name: 'Diagram zoom' });
+  const picker = page.getByRole('combobox', { name: 'Inspect' });
+  await canvas.waitFor();
+  await page.waitForFunction(() => document.querySelector('.rw-wiring-viewport > svg')?.viewBox.baseVal.width > 1);
+  const fitted = await camera();
+  assert.equal(await page.getByRole('button', { name: 'Zoom out' }).isDisabled(), true);
+  assert.equal(await page.getByRole('button', { name: 'Fit selection' }).isDisabled(), true);
+  const branches = canvas.locator(`[data-net-id="${savedNet.netId}"] path`);
+  assert.deepEqual(await branches.evaluateAll(paths => paths.map(path => path.dataset.endpoint)), [
+    `${f.board}:D14`, `${f.sensor}:sig`, `${f.candidate}:signal`,
+  ]);
+  assert.equal(await canvas.locator(`[data-net-id="${otherNet.netId}"] path`).count(), 2);
+  await picker.selectOption(`net:${otherNet.netId}`);
+  const selectedNet = page.getByRole('region', { name: 'Selected connection' });
+  assert.match(await selectedNet.innerText(), /Signal 2/);
+  await canvas.locator(`[data-net-id="${savedNet.netId}"].rw-wiring-symbol rect`).click();
+  assert.equal(await picker.inputValue(), `net:${savedNet.netId}`);
+  assert.equal(await branches.first().locator('..').getAttribute('data-selected'), 'true');
+  assert.match(await selectedNet.innerText(), /\(a0\)/);
+  await activate('Table');
+  assert.equal(await canvas.isVisible(), false);
+  assert.equal(await page.getByRole('button', { name: savedNet.label, exact: true }).getAttribute('aria-pressed'), 'true');
+  await activate(longLabel);
+  await activate('Diagram');
+  assert.equal(await picker.inputValue(), `component:${f.sensor}`);
+  assert.match(await page.getByRole('region', { name: 'Selected component' }).innerText(), new RegExp(longLabel));
+  await activate('Fit selection');
+  assert.notEqual(await camera(), fitted);
+
+  await canvas.focus();
+  await page.keyboard.press('Home');
+  assert.equal(await camera(), fitted);
+  for (let step = 0; step < 12; step++) await page.keyboard.press('Shift+Equal');
+  assert.equal(await zoom.innerText(), '200%');
+  assert.equal(await page.getByRole('button', { name: 'Zoom in' }).isDisabled(), true);
+  const zoomed = await camera();
+  for (let step = 0; step < 40; step++) await page.keyboard.press('ArrowRight');
+  const edgeCamera = await camera();
+  assert.notEqual(edgeCamera, zoomed);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await camera(), edgeCamera);
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + 70, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 150, box.y + 60, { steps: 4 });
+  await page.mouse.up();
+  const panned = await camera();
+  assert.notEqual(panned, edgeCamera);
+  assert.equal(await picker.inputValue(), `component:${f.sensor}`);
+
+  await activate('Table');
+  await activate('Diagram');
+  assert.equal(await camera(), panned);
+  await page.evaluate(() => window.setWiringActive(false));
+  await canvas.waitFor({ state: 'hidden' });
+  await page.evaluate(() => window.setWiringActive(true));
+  await canvas.waitFor();
+  assert.equal(await camera(), panned);
+  assert.equal(await picker.inputValue(), `component:${f.sensor}`);
+  assert.equal(await page.locator('main').evaluate(main => main.scrollWidth <= main.clientWidth), true);
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  const selectedSymbol = canvas.locator(`[data-component-id="${f.sensor}"] rect`);
+  assert.notEqual(await selectedSymbol.evaluate(rect => getComputedStyle(rect).strokeDasharray), 'none');
+
+  assert.equal(f.current(), f.start);
+  assert.equal(f.state.writes, 0);
+  assert.ok(f.state.calls.every(method => method === 'wiring.snapshot'));
+  const invalid = { ...otherNet, members: [{ componentId: f.sensor, pinId: 'missing-pin' }, otherNet.members[0]] };
+  const next = { ...f.manifest, projectRevision: f.manifest.projectRevision + 1 };
+  writeFileSync(f.file, JSON.stringify({ ...next, nets: [invalid] }));
+  await activate('Refresh saved design');
+  await page.getByRole('alert').waitFor();
+  assert.match(await page.getByRole('alert').innerText(), /undeclared pin/);
+  assert.equal(await branches.count(), 3);
+  assert.equal(await page.getByRole('button', { name: 'New net' }).isDisabled(), true);
+
+  writeFileSync(f.file, JSON.stringify({ ...next, nets: [otherNet] }));
+  await activate('Refresh saved design');
+  await branches.first().waitFor({ state: 'detached' });
+  assert.equal(await picker.inputValue(), `component:${f.sensor}`);
+  assert.match(await page.getByText('No physical observations for this scope.').textContent(), /No physical observations/);
 });

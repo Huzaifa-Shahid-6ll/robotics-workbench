@@ -46,6 +46,7 @@
 .rw-wiring input:focus-visible,
 .rw-wiring select:focus-visible,
 .rw-wiring summary:focus-visible,
+.rw-wiring-viewport:focus-visible,
 .rw-wiring a:focus-visible {
   outline: 2px solid var(--theia-focusBorder, Highlight);
   outline-offset: 2px;
@@ -84,6 +85,55 @@
 .rw-wiring [aria-pressed="true"] {
   outline: 1px solid var(--theia-focusBorder, Highlight);
   text-decoration: underline;
+}
+
+.rw-wiring-viewport {
+  block-size: clamp(16rem, 48vh, 32rem);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--rw-border-strong, var(--theia-panel-border, currentColor));
+  background-color: var(--rw-surface-main, var(--theia-editor-background, Canvas));
+  background-image: radial-gradient(var(--rw-border-subtle, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.rw-wiring-viewport:active { cursor: grabbing; }
+
+.rw-wiring-viewport > svg {
+  display: block;
+  overflow: hidden;
+}
+
+.rw-wiring-symbol rect,
+.rw-wiring-symbol circle,
+.rw-wiring-branches path {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.rw-wiring-symbol rect { fill: var(--rw-surface-elevated, var(--theia-editor-background, Canvas)); }
+.rw-wiring-symbol circle,
+.rw-wiring-symbol text { fill: currentColor; }
+.rw-wiring-symbol text { font-size: 14px; pointer-events: none; }
+.rw-wiring-branches path { fill: none; }
+
+.rw-wiring-symbol[data-selected="true"] rect,
+.rw-wiring-branches[data-selected="true"] path {
+  stroke: var(--rw-focus-ring, var(--theia-focusBorder, Highlight));
+  stroke-width: 3;
+  stroke-dasharray: 5 2;
+}
+
+@media (forced-colors: active) {
+  .rw-wiring-viewport > svg { forced-color-adjust: none; color: CanvasText; }
+  .rw-wiring-symbol rect { fill: Canvas; }
+  .rw-wiring-symbol[data-selected="true"] rect,
+  .rw-wiring-branches[data-selected="true"] path { stroke: Highlight; }
 }
 
 .rw-wiring-editor {
