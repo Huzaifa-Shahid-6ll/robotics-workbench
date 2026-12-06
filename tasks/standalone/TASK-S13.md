@@ -93,8 +93,12 @@ checks:
   - commandOrProcedure: node scripts/standalone/stage.mjs G:/rwb-native-stage-wiring-1206
     result: passed
     evidence: The combined host overlay and recovery frontend staged against the exact Arduino IDE pin.
+  - commandOrProcedure: node --test scripts/standalone/recovery.test.mjs scripts/standalone/retained-project-binding.test.mjs
+    result: passed
+    evidence: Nine fixtures passed after the first-launch fix at efd7039. The new regression uses a fresh filesystem path and a lazy synthetic companion to verify that startup creates and binds the operational data directory before the companion handshake.
 remainingGates:
   - Complete the remaining WB23–WB27 routes, including existing project onboarding and native archive and restore.
+  - Repeat managed first launch and specialist checks with the rebuilt package as recorded in TASK-S15.
   - Verify native restarts, stale and corrupt manifests, pending drafts, busy port and storage or worker failures.
   - Verify native diagnostics picker and keyboard and screen-reader recovery on a packaged host.
   - Verify physical unplug and interruption behavior separately on an authorized device.

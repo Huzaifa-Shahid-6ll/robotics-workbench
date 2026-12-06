@@ -1,6 +1,6 @@
 # TASK-S15 — Package a side-by-side Windows desktop build
 
-**Status:** The unpacked Windows package has retained artifact evidence. Current-candidate and clean-profile acceptance remain open.
+**Status:** The unpacked Windows candidate at `dcd94cf` passed artifact checks. A startup issue found in its clean profile has a source fix at `efd7039`. The patched package and release acceptance remain open.
 **Requirements:** `REQ-ARCH-05`, `REQ-UX-06`  
 **Dependencies:** [S03](TASK-S03.md), [S13](TASK-S13.md), [S14](TASK-S14.md)  
 **Surfaces:** WB28
@@ -34,10 +34,24 @@ checks:
   - commandOrProcedure: Stage the integrated source and check the upstream pin
     result: passed
     evidence: Both overlays applied to a disposable checkout at Arduino IDE d969729ca172b807a12fa18797ac04c58244bec9.
+  - commandOrProcedure: scripts/standalone/build.ps1 -Checkout G:/rwb-native-stage-wiring-1206 -Tools G:/rwb-host-tools -SkipInstall -Production
+    result: passed
+    evidence: The restored pin passed TypeScript and bundled the Windows desktop application after preparing the two workspaces and rebuilding the Electron native dependencies with the isolated SDK.
+  - commandOrProcedure: node scripts/standalone/package.mjs G:/rwb-native-stage-wiring-1206
+    result: passed
+    evidence: The public source at dcd94cf produced an unpacked Windows x64 candidate. Rechecked 11 hashes, 261 runtime inventory files, and absence of app-update.yml. Loaded the SerialPort binding without opening a port.
+  - commandOrProcedure: Launch the dcd94cf executable with the managed fixture in a fresh Windows profile
+    result: failed
+    evidence: Startup attempted to canonicalize the managed data directory before it existed. The package needed a manually created directory to reconnect. The specialist smoke subsequently timed out on the saved design control.
+  - commandOrProcedure: Rebuild the patched Windows package from efd7039 after the T3 restart
+    result: failed
+    evidence: The prior attempt passed pinned TypeScript compilation and was interrupted during Theia bundling. The resumed attempt exited with Windows status 0xC00000FD (stack overflow) during TypeScript compilation under low available virtual memory. No patched executable was produced.
 remainingGates:
-  - Build and inspect the current candidate and launch it offline outside the checkout.
+  - Build the patched source and repeat the fresh managed startup and specialist smoke. Launch the resulting candidate offline outside the checkout.
   - Verify Windows profile and association isolation, side-by-side stock tools and portable removal with copied data.
   - Confirm runtime and license inventories and source-distribution disposition before distribution.
 limitations:
-  - The verified hashes describe an earlier unpacked candidate. The current target produces a portable directory and does not exercise an installer or uninstaller.
+  - The packages use the development optimization mode with the packaged module layout. The portable directory does not exercise an installer or uninstaller.
 ```
+
+The `dcd94cf` executable has SHA-256 `df9704ce34e32153c5cc6dc09b90764ce4f57b6d070c6d29302956630934f36d`. The local evidence record `artifacts/standalone/s15-package-dcd94cf.json` has SHA-256 `96b1af4cf3d6446dfec4dc5b11b23577d142bc8cba09801e3d17edad40db0acb`. The native build used signed Microsoft Windows SDK C++ packages at `10.0.26100.1` through process-local settings. [SDK package](https://www.nuget.org/packages/Microsoft.Windows.SDK.CPP/10.0.26100.1) · [SDK x64 libraries](https://www.nuget.org/packages/Microsoft.Windows.SDK.CPP.x64/10.0.26100.1)
