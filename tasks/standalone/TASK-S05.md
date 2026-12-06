@@ -1,6 +1,6 @@
 # TASK-S05 — Protect native document edits and review transactions
 
-**Status:** Window-local review passed the copied-sketch Windows smoke. The coordinated Windows commit passed fixture checks. The current integrated native smoke and S09 provider integration remain to be verified.
+**Status:** The issue #21 document protection follow-up passed focused Windows fixtures. Packaged cleanup Undo, workspace switch and URI alias acceptance are pending on a candidate built from the follow-up.
 **Requirements:** `REQ-ARCH-06`, `REQ-UX-03`  
 **Dependencies:** [S04](TASK-S04.md)  
 **Surfaces:** WB14/WB27
@@ -22,6 +22,8 @@
 **Verification (planned):** `npm test`; native host conflict journey using copied sketch; compare `scripts/ui/task11-conflict-native.mjs` procedure to new host.
 
 **Data preservation and rollback:** Keep base/current/proposed material and per-file undo. Do not restore whole files over later edits.
+
+**Issue #21 follow-up scope (2026-12-06):** D02, ADR-013, D15, D18, D20, D45 and D46 govern the `REQ-ARCH-06` and `REQ-UX-03` review boundary. Expected changes are limited to the document controller, guarded save, standalone document fixture tests, this task record, and the native smoke runner. Verify exact saved bytes and editor draft preservation through workspace transitions and URI aliasing in deterministic fixtures. Use a separate packaged Windows run for native Undo, workspace switch and alias acceptance.
 
 **Execution record (2026-11-08, Windows x64):**
 
@@ -91,3 +93,45 @@ limitations:
   - The pipe coordinates participating commits. An arbitrary OS writer that ignores the pipe can race the final comparison and replace; the Windows external-write fixture verifies the earlier staging interval.
   - A terminated process releases the pipe automatically. If terminated before replacement, a same-directory temporary copy can remain for inspection; the canonical file remains at its previous bytes.
 ```
+
+## Issue #21 follow-up (2026-12-06)
+
+Review eligibility now checks the active workspace location as well as the root and current sketch. Theia can set a new location before publishing updated roots. A guarded save and its review use the same normalized local path to identify case, dot-segment and URI suffix aliases. Only the original editor URI can submit a reviewed save. Revert checks the workspace and editor again when confirmation returns. [Pinned workspace source](https://github.com/eclipse-theia/theia/blob/v1.57.0/packages/workspace/src/browser/workspace-service.ts) · [Pinned file provider](https://github.com/eclipse-theia/theia/blob/v1.57.0/packages/filesystem/src/node/disk-file-system-provider.ts)
+
+The prior packaged run began cleanup Undo after an external reload. The revised smoke inserts one draft edit directly after a successful native save, checks keyboard focus on the exact source editor, and sends one Undo. It then verifies End review loads the externally saved text and that the external bytes survived. The revert confirmation case runs last and returns the disposable sketch to the original bytes. [Pinned editor model](https://github.com/eclipse-theia/theia/blob/v1.57.0/packages/monaco/src/browser/monaco-editor-model.ts)
+
+```yaml
+taskId: TASK-S05
+requirements: [REQ-ARCH-06, REQ-UX-03]
+changedFiles: [standalone/host/robotics-documents.ts, standalone/host/robotics-document-save.ts, scripts/standalone/document-save.test.mjs, scripts/standalone/document-review-smoke.mjs, tasks/standalone/TASK-S05.md]
+checks:
+  - commandOrProcedure: node --import $rwbS05Loader --test scripts/standalone/document-save.test.mjs scripts/standalone/document-commit.test.mjs
+    result: passed
+    evidence: artifacts/standalone/s05-document-protection-tests.log records 14 passing checks on Windows x64 and Node 24.18.0. The preload resolves only the existing esbuild dependency from the primary checkout. The renderer fixtures verify a location change before root events, a switch during revert confirmation, alias arrival during save preflight, draft retention and clean reconciliation. The backend fixtures use Windows filesystem writes, exact bytes and a competing process.
+  - commandOrProcedure: node --check scripts/standalone/document-review-smoke.mjs
+    result: passed
+    evidence: Node 24.18.0 exited zero for syntax validation.
+  - commandOrProcedure: python -S scripts/validate_pack.py
+    result: passed
+    evidence: 50 documents, 37 JSON files and 13 task packets validated. Documentation scope only.
+  - commandOrProcedure: git diff --check
+    result: passed
+    evidence: Git exited zero for the scoped diff.
+  - commandOrProcedure: node scripts/standalone/document-review-smoke.mjs <port> <enabled-fixture> --scope
+    result: not-run
+    evidence: The previous s07-package-fDjIks Windows candidate was inspected read-only. This follow-up needs a newly built candidate before a native run.
+remainingGates:
+  - Retain the fresh package receipt and a passing native smoke for single-step cleanup Undo, alias refusal and workspace switch.
+  - If the candidate cannot create a distinct alias editor or switch within the current window, retain the attempted outcome and keep that native gate open.
+limitations:
+  - The fixture represents the model state after Undo. Native input focus and editor history require the packaged smoke.
+  - The renderer groups lexical local URI aliases in one window. Filesystem identity checks belong to the coordinated Windows commit, and other processes still write independently.
+```
+
+### Packaged verification procedure
+
+With Node 24.18.0, set `RWB_STANDALONE_REVIEW_FIXTURE=1`. From the checkout with the staged companion and updated candidate, use `node scripts/standalone/launch.mjs enabled "<candidate>/Robotics Workbench.exe" - "<fixture AVR data>" 9330`. Use a free loopback debug port and the fresh `enabled-*` directory printed by the launcher. Run `node scripts/standalone/document-review-smoke.mjs 9330 "<enabled-fixture>" --scope` from that checkout and retain its stdout with the package receipt.
+
+- The base smoke verifies that one native Ctrl+Z removes only the synthetic draft, End review reconciles to the competing saved text, and the source bytes match the original fixture after the last test.
+- `--scope` uses the pinned renderer's service registry to open a real second model for `Compileprobe.ino`. Expect reviewed Apply and the alias tab's Ctrl+S to be refused, with the alias draft and the canonical saved bytes intact. The script undoes only that draft before switching workspaces.
+- With the proposal still staged, `--scope` uses the native workspace service to switch the same window to a second synthetic sketch. Expect an idle review, successful start/end on the second sketch, and no replay after returning. Compare both files byte-for-byte. The fresh second sketch remains inside the disposable profile for inspection.

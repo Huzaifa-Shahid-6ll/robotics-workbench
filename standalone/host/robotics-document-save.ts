@@ -19,6 +19,13 @@ export function sameSource(left: SavedSource, right: SavedSource): boolean {
   return left.bytes.length === right.bytes.length && left.bytes.every((byte, index) => byte === right.bytes[index]);
 }
 
+export function documentFileKey(uri: URI): string {
+  // The Windows file provider targets the local path, independently of URI query and fragment.
+  return uri.scheme === 'file' && !uri.authority
+    ? uri.normalizePath().path.toString().toLowerCase()
+    : uri.toString();
+}
+
 @injectable()
 export class RoboticsDocumentSave {
   @inject(FileService) private readonly files: FileService;
@@ -48,15 +55,15 @@ export class RoboticsDocumentSave {
   }
 
   get(uri: URI): boolean {
-    return this.tracked.has(uri.toString().toLowerCase());
+    return this.tracked.has(documentFileKey(uri));
   }
 
   track(model: MonacoEditorModel, saved: SavedSource, isCurrent: () => boolean): void {
-    this.tracked.set(model.uri.toLowerCase(), { model, saved, isCurrent });
+    this.tracked.set(documentFileKey(new URI(model.uri)), { model, saved, isCurrent });
   }
 
   release(model: MonacoEditorModel): void {
-    const key = model.uri.toLowerCase();
+    const key = documentFileKey(new URI(model.uri));
     if (this.tracked.get(key)?.model === model) this.tracked.delete(key);
   }
 
@@ -67,7 +74,7 @@ export class RoboticsDocumentSave {
     save: () => Promise<void>,
     refreshResourceVersion: () => Promise<void>,
   ): Promise<void> {
-    const key = uri.toString().toLowerCase();
+    const key = documentFileKey(uri);
     const tracked = this.tracked.get(key);
     if (!tracked) return save();
     const { model, saved, isCurrent } = tracked;
@@ -78,7 +85,8 @@ export class RoboticsDocumentSave {
       void this.messages.warn(message);
       return ResourceError.OutOfSync({ message, data: { uri } });
     };
-    if (uri.toString() !== model.uri || model.getText() !== content || bytes.length > reviewLimit || bytes.includes(0) ||
+    if (uri.toString() !== model.uri) throw conflict('Close the URI alias and use the original sketch editor.');
+    if (model.getText() !== content || bytes.length > reviewLimit || bytes.includes(0) ||
         (encoding !== (saved.bom ? 'utf8bom' : 'utf8') && encoding !== undefined)) throw conflict();
     const current = await this.read(uri).catch(() => undefined);
     if (!current || !sameSource(current, saved) || model.version !== version ||

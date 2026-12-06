@@ -10,7 +10,7 @@ import { MonacoTextModelService } from '@theia/monaco/lib/browser/monaco-text-mo
 import { DiffService } from '@theia/workspace/lib/browser/diff-service';
 import { WorkspaceService } from '@theia/workspace/lib/browser/workspace-service';
 import { CurrentSketch, SketchesServiceClientImpl } from './sketches-service-client-impl';
-import { RoboticsDocumentSave, reviewLimit, sameSource, SavedSource } from './robotics-document-save';
+import { documentFileKey, RoboticsDocumentSave, reviewLimit, sameSource, SavedSource } from './robotics-document-save';
 
 interface Review {
   readonly model: MonacoEditorModel;
@@ -57,17 +57,22 @@ export class RoboticsDocuments implements ResourceResolver {
 
   private inSketch(uri: URI): boolean {
     const sketch = this.sketches.tryGetCurrentSketch();
+    const parent = uri.parent.toString();
+    // During a directory switch Theia changes the workspace location before refreshing its roots.
     return uri.scheme === 'file' && !uri.authority && !uri.query && !uri.fragment &&
-      CurrentSketch.isValid(sketch) && uri.parent.toString() === new URI(sketch.uri).toString() &&
-      this.workspace.tryGetRoots().some(root => root.resource.toString() === uri.parent.toString()) &&
+      this.workspace.workspace?.resource.toString() === parent &&
+      CurrentSketch.isValid(sketch) && new URI(sketch.uri).toString() === parent &&
+      this.workspace.tryGetRoots().some(root => root.resource.toString() === parent) &&
       [sketch.mainFileUri, ...sketch.otherSketchFileUris, ...sketch.rootFolderFileUris]
         .some(file => new URI(file).toString() === uri.toString()) &&
       /\.(?:ino|pde|h|hpp|c|cpp|s)$/i.test(uri.path.base);
   }
 
   private isCurrent(model: MonacoEditorModel, uri: URI, scope: number): boolean {
-    const aliases = this.models.models.filter(item => item.uri.toLowerCase() === model.uri.toLowerCase());
-    return this.scope === scope && this.inSketch(uri) && aliases.length === 1 && aliases[0] === model && !model.readOnly;
+    if (this.scope !== scope || !this.inSketch(uri) || model.uri !== uri.toString() || model.readOnly) return false;
+    const key = documentFileKey(uri);
+    const matches = this.models.models.filter(item => documentFileKey(new URI(item.uri)) === key);
+    return matches.length === 1 && matches[0] === model;
   }
 
   private assertModel(model: MonacoEditorModel, uri: URI, scope: number): void {
@@ -161,6 +166,7 @@ export class RoboticsDocuments implements ResourceResolver {
           ok: 'Revert into editor',
         }).open();
         if (!confirmed) return;
+        this.assertModel(review.model, review.uri, review.scope);
       }
       const current = await this.saves.read(review.uri);
       const { model } = review;
