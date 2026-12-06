@@ -1,0 +1,100 @@
+.rw-wiring {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rw-wiring [hidden] {
+  display: none;
+}
+
+.rw-wiring h3,
+.rw-wiring h4 {
+  margin: 0.85rem 0 0.4rem;
+}
+
+.rw-wiring-actions,
+.rw-wiring-lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-block: 0.65rem;
+}
+
+.rw-wiring-lists > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.rw-wiring label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  max-width: 100%;
+}
+
+.rw-wiring input,
+.rw-wiring select {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--theia-input-foreground);
+  background: var(--theia-input-background);
+  border: 1px solid var(--theia-input-border, currentColor);
+}
+
+.rw-wiring input:focus-visible,
+.rw-wiring select:focus-visible,
+.rw-wiring summary:focus-visible,
+.rw-wiring a:focus-visible {
+  outline: 2px solid var(--theia-focusBorder, Highlight);
+  outline-offset: 2px;
+}
+
+.rw-wiring-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.rw-wiring-table caption {
+  padding-block: 0.4rem;
+  text-align: left;
+  font-weight: 600;
+}
+
+.rw-wiring-table th,
+.rw-wiring-table td {
+  padding: 0.3rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--theia-panel-border, currentColor);
+}
+
+.rw-wiring-table ul {
+  margin: 0;
+  padding-inline-start: 1rem;
+}
+
+.rw-wiring-table button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rw-wiring [aria-pressed="true"] {
+  outline: 1px solid var(--theia-focusBorder, Highlight);
+  text-decoration: underline;
+}
+
+.rw-wiring-editor {
+  padding: 0.65rem;
+  margin-block: 0.75rem;
+  border: 1px solid var(--theia-panel-border, currentColor);
+}
+
+.rw-wiring-editor fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
