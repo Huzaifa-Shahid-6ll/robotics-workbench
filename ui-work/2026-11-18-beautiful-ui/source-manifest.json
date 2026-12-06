@@ -7,8 +7,8 @@
       "upstreamPath": "components/primitives/LoadingState.tsx",
       "path": "packages/webviews/src/ui/beautiful/components/primitives/LoadingState.tsx",
       "upstreamSha256": "eb1bdcddcd2dbdfe1232b3bf3d7dfd0912ef9b6e0fb1a9b095cb423778e8a8d1",
-      "sha256": "fbed2fd747f13b517d40982c97f02f8b27d52c4f692d46dd58809f2ee66ed34d",
-      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+      "sha256": "70ee6f3b2ceb62e9576cb7ad05c772edf0d4ff84fac024f9b2b4b5036c2581a2",
+      "adaptation": "Uses relative imports and isolated animation names. Runs the timer only while elapsed time is shown."
     },
     {
       "upstreamPath": "components/primitives/ThinkingState.tsx",

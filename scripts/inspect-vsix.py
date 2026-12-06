@@ -46,6 +46,9 @@ def inspect(path):
         assert names <= allowed, f'Unexpected package contents: {names-allowed}'
         for required in ['extension/package.json', 'extension/dist/extension.js', 'extension/dist/companion.js', 'extension/dist/THIRD-PARTY-NOTICES.txt', 'extension/dist/schemas/companion-control.schema.json']:
             assert required in names, f'Missing {required}'
+        notices = archive.read('extension/dist/THIRD-PARTY-NOTICES.txt')
+        shadow_license = (ROOT/'node_modules/shadow-plugin/LICENSE').read_bytes().strip()
+        assert shadow_license and shadow_license in notices, 'Missing shadow-plugin MIT notice in VSIX'
         for relative in ['dist/extension.js', 'dist/companion.js', 'dist/mcp-stdio.js', *assets]:
             assert archive.read('extension/'+relative) == (ROOT/'apps/extension'/relative).read_bytes()
         assert archive.read('extension/dist/native-runtime.json') == native_path.read_bytes()

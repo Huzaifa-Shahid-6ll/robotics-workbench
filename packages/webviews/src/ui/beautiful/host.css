@@ -44,7 +44,15 @@
 .beautiful-ui[data-host] .max-w-95 { max-width: 100%; }
 .beautiful-ui[data-host] .text-white { color: var(--workbench-text); }
 .beautiful-ui[data-host] .live-observed-tools { max-width: 100%; }
-.beautiful-ui[data-host] .live-observed-tools button { height: auto; min-height: 28px; flex-wrap: wrap; }
+/* Contain the gallery's hover bleed inside the live activity panel. */
+.beautiful-ui[data-host] .live-observed-tools .-mx-1 { margin-inline: 0; }
+.beautiful-ui[data-host] .live-observed-tools button {
+  margin-inline: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  flex-wrap: wrap;
+}
 .beautiful-ui[data-host] .live-observed-tools button .font-medium { min-width: 0; flex: 1 1 auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .beautiful-ui[data-host] .live-observed-tools .truncate { white-space: pre-wrap; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .beautiful-ui[data-host] *, .beautiful-ui[data-host] *::before, .beautiful-ui[data-host] *::after { animation: none !important; transition: none !important; }

@@ -8,7 +8,9 @@ import { verifyNativeRuntime } from './native-runtime.mjs';
 
 await mkdir('artifacts', { recursive: true });
 const inputs = JSON.parse(await readFile('artifacts/bundle-inputs.json', 'utf8'));
-const roots = [...new Set(inputs.map(path => path.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1]).filter(Boolean))];
+const roots = new Set(inputs.map(path => path.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1]).filter(Boolean));
+// PostCSS inlines this dependency before esbuild records its bundle inputs.
+roots.add('node_modules/shadow-plugin');
 const inventory = [];
 let notices = 'Bundled third-party code, including the Windows x64 SerialPort native runtime.\n';
 const arcNotice = 'packages/webviews/src/ui/THIRD-PARTY-NOTICES.md';
@@ -17,7 +19,7 @@ inventory.push({ name: 'Arc UI control recipes', version: 'source-2026-11-18', l
 const beautifulNotice = 'packages/webviews/src/ui/beautiful/LICENSE';
 notices += '\n\nBeautiful UI\n' + await readFile(beautifulNotice, 'utf8');
 inventory.push({ name: 'Beautiful UI', version: '44a274e598395ab61e7c96c26fda2758780253b7', license: 'MIT', source: 'https://github.com/slev12397/beautiful-ui', licensePath: beautifulNotice, bundled: true });
-for (const root of roots.sort()) {
+for (const root of [...roots].sort()) {
   const pkg = JSON.parse(await readFile(`${root}/package.json`, 'utf8'));
   let license;
   let licensePath;
