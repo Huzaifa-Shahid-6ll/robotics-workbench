@@ -1,6 +1,6 @@
 # TASK-S16 — Measure accessibility and sustained performance on the real host
 
-**Status:** Ready when dependencies pass. No standalone acceptance evidence yet.  
+**Status:** Earlier native shell checks supply a baseline. Current-candidate accessibility and performance acceptance remain open.
 **Requirements:** `REQ-UX-01`, `REQ-UX-05`, `REQ-UX-04`  
 **Dependencies:** [S07](TASK-S07.md), [S13](TASK-S13.md)  
 **Surfaces:** All
@@ -21,4 +21,4 @@
 
 **Data preservation and rollback:** Use fixture or authorized device data, avoid telemetry that captures private content; revert localized fixes if budgets regress.
 
-**Completion record:** Pending. Record actual changed files, exact executed checks and evidence, remaining gates and limitations before changing status.
+The [S08 native record](TASK-S08.md) retains a 1366 × 768 Windows packaged shell check covering keyboard focus, theme and contrast, zoom through 150%, reduced motion and layout restoration. S16 still requires actual Windows display scaling, 200% app zoom, specialist and recovery workflows, sustained replay, performance budgets and spoken assistive-technology evidence. The earlier shell check and the separately measured VS Code performance remain scoped to those runs.

@@ -1,6 +1,6 @@
 # TASK-S17 — Decide pilot readiness and full-parity release separately
 
-**Status:** Ready when dependencies pass. No standalone acceptance evidence yet.  
+**Status:** The standalone personal pilot is unaccepted. Full-parity release remains blocked.
 **Requirements:** `REQ-PROD-06`, `REQ-HW-08`, `REQ-UX-06`  
 **Dependencies:** [S07](TASK-S07.md), [S14](TASK-S14.md), [S15](TASK-S15.md), [S16](TASK-S16.md)  
 **Surfaces:** All
@@ -21,4 +21,4 @@
 
 **Data preservation and rollback:** Keep fallback install and rollback procedure available; keep raw private evidence local and publish only sanitized summaries if later authorized.
 
-**Completion record:** Pending. Record actual changed files, exact executed checks and evidence, remaining gates and limitations before changing status.
+Keep the VS Code extension as the fallback. The standalone package and the disposable rollback rehearsal have bounded evidence in [S07](TASK-S07.md), [S14](TASK-S14.md) and [S15](TASK-S15.md). Personal-pilot acceptance requires the current package to pass the primary journeys, isolation, rollback and accessibility checks. Full parity additionally requires the remaining native Arduino, provider, account, engineering and device evidence and the P01–P50 and WB01–WB31 dispositions.
