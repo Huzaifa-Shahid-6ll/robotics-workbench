@@ -25,7 +25,7 @@ function boundSketch(uri: string, root: string, sketches: { path: string }[]): v
   if (!lstatSync(path).isDirectory()) fail('Open a local managed sketch to use Test.');
   const child = relative(root, realpathSync(path));
   if (isAbsolute(child) || child === '..' || child.startsWith('..' + sep) ||
-      !sketches.some(item => item.path.toLowerCase() === (child.replaceAll('\\', '/') || '.').toLowerCase())) {
+      !sketches.some(item => item.path.toLowerCase() === (child.replace(/\\/g, '/') || '.').toLowerCase())) {
     fail('This sketch is outside the managed Test project.');
   }
 }

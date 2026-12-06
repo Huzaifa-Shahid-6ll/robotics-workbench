@@ -3,7 +3,7 @@ import { basename, dirname, extname, join } from 'node:path';
 import { realpathSync } from 'node:fs';
 import type { RoboticsStatus } from '../common/robotics-protocol';
 import {
-  isRecoveryRequest, record, revision, sha256, text, timestamp, uuid,
+  isRecoveryRequest, record, sha256, text, timestamp, uuid,
   type RecoveryAcknowledgement, type RecoveryDevice, type RecoveryDiagnosticExport, type RecoveryDiagnosticPreview,
   type RecoveryEntry, type RecoveryFault, type RecoveryHistory, type RecoveryReceipt, type RecoveryReply,
   type RoboticsRecoveryService,
