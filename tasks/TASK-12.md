@@ -163,3 +163,7 @@ the installed Windows runtime inventory matched. The first isolated host run
 lacked the copied CAD test fixture. After restoring it, both trusted and
 restricted host checks passed and no companion process remained.
 [Windows CI run](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/runs/47624815108)
+
+## Dependency audit follow-up
+
+Updated cross-spawn to `7.1.1` and PostCSS to `8.5.23` while retaining the OpenCode SDK and executable generation at `1.18.32`. A clean install, 12 OpenCode adapter fixtures, a disposable Windows subprocess fixture, a byte comparison of the generated CSS, and Windows x64 VSIX archive inspection passed. The npm lockfile audit fell from four findings to one. A normal gzip fixture showed that tar `8.0.2` requires a different extraction call from the one installed Tailwind Oxide uses. The remaining high-severity tar finding stays open. [Issue #26](https://github.com/Huzaifa-Shahid-6ll/agent-workflow/issues/26)

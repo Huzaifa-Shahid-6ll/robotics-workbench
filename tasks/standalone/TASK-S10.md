@@ -24,7 +24,7 @@
 
 ## Software slice
 
-The Hardware activity can host the parts and wiring pane. The pane reads the saved component catalog, parts, pin aliases and nets from the companion's existing wiring service. Its native form controls let users select components and pins by keyboard. The component inspector shows exact definition versions, numeric facts with units and provenance, and missing facts. Physical observations retain their own scope, basis, result and freshness.
+The Hardware activity reads the saved component catalog, parts, pin aliases and nets from the companion's existing wiring service. The diagram shows saved intended connections with bounded pointer and keyboard pan and zoom. The diagram and connection table share selection. The component inspector shows exact definition versions, numeric facts with units and provenance, and missing facts. Physical observations retain their own scope, basis, result and freshness.
 
 Standalone sends closed, versioned commands for a bound sketch. The backend checks its project, revision and exact manifest hash, then asks the companion for a design preview. The pane presents named endpoints, affected nets, rule outcomes and observation invalidation before an explicit commit. Native manifest editors, including lexical URI aliases, must be closed before commit. The backend retains the baseline and proposal, requests the S05 exact-byte commit, checks saved bytes and obtains the companion's acceptance receipt. Undo previews the inverse of the last accepted change against its exact resulting revision and file hash.
 
@@ -68,7 +68,7 @@ checks:
     evidence: Scoped index diff had no whitespace errors.
   - commandOrProcedure: node --test scripts/standalone/wiring.test.mjs scripts/standalone/document-commit.test.mjs
     result: passed
-    evidence: Parent integration reran 13 fixtures on Windows, including the headless Edge keyboard journey and the managed manifest writer.
+    evidence: Parent integration reran 14 fixtures on Windows, including headless Edge diagram navigation and keyboard review journeys and the managed manifest writer.
   - commandOrProcedure: node scripts/standalone/stage.mjs G:/rwb-native-stage-wiring-1206
     result: passed
     evidence: Both overlays applied at the pinned Arduino IDE revision with the Hardware panel and reviewed manifest writer registered.
@@ -82,7 +82,7 @@ remainingGates:
   - Exercise the staged S05 write branch with a current Windows candidate, including native manifest aliases, workspace switching, external conflict and reopen.
   - Verify keyboard traversal, narrow layout, theme contrast, and retained selection in the integrated activity.
 limitations:
-  - The connection editor uses a table. The native pan and zoom canvas, configurable inventory columns, pin-map remapping form, and authoring new physical observation records remain open.
+  - The connection editor uses a table. Direct diagram connection gestures, graphical review overlays, layout editing, configurable inventory columns, pin-map remapping, and authoring physical observations remain open.
   - Definition selection uses the exact versioned catalog. Definitions that would break existing pin mappings require a separately reviewed migration. The planner also blocks edits with unresolved error-level rules.
   - The scoped wiring undo is an inverse transaction for the last accepted change in the current host process. Sketch editors use the separate S05 source-review flow.
 ```
