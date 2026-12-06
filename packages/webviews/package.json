@@ -7,8 +7,14 @@
   },
   "dependencies": {
     "@xyflow/react": "12.12.1",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "glimm": "0.3.0",
+    "iconoir-react": "7.11.1",
+    "liveline": "0.0.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tailwind-merge": "3.6.0",
     "uplot": "1.6.32"
   }
 }

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ArduinoAdapter, fingerprintTree, fingerprintTreeAsync, type CompileResult } from '@robotics-workbench/arduino';
 import { NativeSerialTransport, RawRecorder, captureRaw, readRawWindow, type RawRecord, type RawGap, type RecordingResult } from '@robotics-workbench/serial';
@@ -8,6 +8,7 @@ import { ProjectFiles, type SourceSnapshot } from '@robotics-workbench/applicati
 import { canonicalJson, type ArtifactRecord } from '@robotics-workbench/persistence';
 import { isProjectRequest, isProjectResponse, WorkbenchError, type OperationReceipt, type ProjectRequest, type ProjectResponse } from '@robotics-workbench/contracts';
 import type { ProjectService } from './project-service';
+import { StandaloneSerial } from './standalone-serial';
 
 type FileRef = { path: string; artifactId: string; sha256: string; sizeBytes: number };
 type Prepared = { sourceSnapshotId: string; manifestSha256: string; sha256: string; projectRevision: number; targetId: string; sketchRelativePath: string; rootSketchName: string; files: FileRef[] };
@@ -37,7 +38,7 @@ export class HardwareService {
   get arduino(): ArduinoPort {
     if (!this.adapter) {
       if (!this.arduinoPath) throw new WorkbenchError('TOOL_UNAVAILABLE', 'Configure the installed Arduino CLI executable in machine settings.');
-      this.adapter = new ArduinoAdapter(this.project.runner, this.arduinoPath, this.workRoot);
+      this.adapter = new ArduinoAdapter(this.project.runner, this.arduinoPath, this.workRoot, this.arduinoConfigPath);
     }
     return this.adapter;
   }
@@ -49,12 +50,16 @@ export class HardwareService {
   private captureObserver?: (event: CaptureEvent) => void;
   private readonly lastDeviceStates = new Map<string, string>();
 
-  constructor(readonly project: ProjectService, private readonly arduinoPath: string, nativeBindingPath?: string, testing?: { arduino?: ArduinoPort; transport?: SerialTransport }) {
+  private readonly arduinoConfigPath?: string;
+  private readonly standaloneSerial?: StandaloneSerial;
+
+  constructor(readonly project: ProjectService, private readonly arduinoPath: string, nativeBindingPath?: string, options?: { arduino?: ArduinoPort; transport?: SerialTransport; arduinoConfigPath?: string }) {
     const data = new ProjectFiles(project.store.dataRoot);
     this.workRoot = data.resolvePath(`work/${project.projectId}`, true); mkdirSync(this.workRoot, { recursive: true });
     data.resolvePath(`work/${project.projectId}`);
-    this.adapter = testing?.arduino;
-    this.devices = new DeviceCoordinator(testing?.transport ?? new NativeSerialTransport(nativeBindingPath), { onState: snapshot => {
+    this.adapter = options?.arduino;
+    this.arduinoConfigPath = options?.arduinoConfigPath;
+    this.devices = new DeviceCoordinator(options?.transport ?? new NativeSerialTransport(nativeBindingPath, undefined, !!this.arduinoConfigPath), { onState: snapshot => {
       if (this.lastDeviceStates.get(snapshot.observation.deviceId) === snapshot.state) return;
       this.lastDeviceStates.set(snapshot.observation.deviceId, snapshot.state);
       for (const recorder of this.captures.values()) if (recorder.snapshot().deviceId === snapshot.observation.deviceId) {
@@ -62,6 +67,7 @@ export class HardwareService {
         else if (['disconnected', 'blocked', 'outcome-unknown'].includes(snapshot.state)) recorder.failCapture(new WorkbenchError('DEVICE_DISCONNECTED', 'Capture ended after the selected device became unavailable; retained bytes are partial evidence.'));
       }
     } });
+    if (this.arduinoConfigPath) this.standaloneSerial = new StandaloneSerial(this.project, this.devices, () => this.discover());
     project.attachDevices(this.devices);
     project.hardware = this;
     for (const operation of this.unreconciledUploads()) {
@@ -103,6 +109,9 @@ export class HardwareService {
         case 'build.diagnostics': result = await this.diagnostics(value); break;
         case 'firmware.upload': result = this.upload(value); break;
         case 'serial.capture': result = this.capture(value); break;
+        case 'standalone.serial':
+          if (!this.standaloneSerial) throw new WorkbenchError('UNAUTHORIZED_SCOPE', 'Native serial display is available in managed standalone mode only.');
+          result = await this.standaloneSerial.handle(value); break;
         case 'recording.query': result = this.recording(value); break;
         default: throw new WorkbenchError('UNKNOWN_METHOD', 'Unsupported hardware method.');
       }
@@ -186,7 +195,8 @@ export class HardwareService {
     return this.project.jobs.submit({ receipt: this.receipt(request, 'compile', { sourceSnapshotId: id }), payload: request,
       preflight: () => { this.manifest(request.expectedProjectRevision); this.source(id); },
       execute: async ({ signal, receipt }) => {
-        const result = await this.arduino.compile({ snapshot: this.source(id), sketchRelativePath: prepared.sketchRelativePath, rootSketchName: prepared.rootSketchName, fqbn: frozenTarget.fqbn, boardOptions: frozenTarget.options, signal });
+        const hostOptions = request.params.hostOptions as { warnings: CompileResult['warnings']; verbose: boolean; exportBinaries?: boolean } | undefined;
+        const result = await this.arduino.compile({ snapshot: this.source(id), sketchRelativePath: prepared.sketchRelativePath, rootSketchName: prepared.rootSketchName, fqbn: frozenTarget.fqbn, boardOptions: frozenTarget.options, warnings: hostOptions?.warnings, verbose: hostOptions?.verbose, signal });
         const artifacts = result.outputs.map(output => {
           const bytes = readFileSync(output.path);
           if (digest(bytes) !== output.sha256) throw new WorkbenchError('ARTIFACT_MISMATCH', 'Compiler output changed before registration.');
@@ -194,9 +204,10 @@ export class HardwareService {
         });
         const uploadArtifact = result.uploadArtifact ? artifacts.find(item => item.sha256 === result.uploadArtifact!.sha256) : undefined;
         const logs = [result.process.stdoutPath, result.process.stderrPath].filter((path): path is string => !!path).map(path => this.project.store.storeArtifact(request.projectId, readFileSync(path), 'text/plain', receipt.operationId));
+        const exported = result.succeeded && hostOptions?.exportBinaries ? this.exportBuild(buildId, result.outputs, artifacts) : undefined;
         const build: BuildRecord = { buildId, operationId: receipt.operationId, sourceSnapshotId: id, targetId, projectRevision: prepared.projectRevision, fqbn: frozenTarget.fqbn, boardOptions: frozenTarget.options, succeeded: result.succeeded, sourceSha256: prepared.sha256, inputFingerprint: result.inputFingerprint, diagnostics: result.diagnostics, libraryInputs: result.libraryInputs, toolchain: result.toolchain, buildProperties: result.buildProperties, artifacts: [...artifacts, ...logs], ...(uploadArtifact ? { uploadArtifact } : {}), limitations: result.limitations };
         this.project.store.putRecord('builds', buildId, request.projectId, build);
-        const output = { artifacts: [...artifacts, ...logs].map(artifactRef), result: { buildId, sourceSnapshotId: id, succeeded: result.succeeded, ...(uploadArtifact ? { uploadArtifact: artifactRef(uploadArtifact) } : {}) } };
+        const output = { artifacts: [...artifacts, ...logs].map(artifactRef), result: { buildId, sourceSnapshotId: id, succeeded: result.succeeded, ...(uploadArtifact ? { uploadArtifact: artifactRef(uploadArtifact) } : {}), ...(hostOptions && result.nativeSummary ? { nativeSummary: result.nativeSummary } : {}), ...(exported ? { exported } : {}) } };
         if (!result.succeeded) {
           this.project.store.appendEvent(request.projectId, prepared.projectRevision, 'build.failed', { buildId }, receipt.operationId);
           throw new WorkbenchError('COMPILE_FAILED', `Compilation failed. Inspect diagnostics for build ${buildId}.`);
@@ -205,9 +216,27 @@ export class HardwareService {
       } });
   }
 
+  private exportBuild(buildId: string, outputs: CompileResult['outputs'], artifacts: ArtifactRecord[]) {
+    const scope = new ProjectFiles(this.workRoot);
+    mkdirSync(scope.resolvePath('exports', true), { recursive: true });
+    const staging = `exports/.pending-${buildId}`;
+    const destination = scope.resolvePath(`exports/${buildId}`, true);
+    mkdirSync(scope.resolvePath(staging, true));
+    const files = outputs.map((output, index) => {
+      const name = basename(output.path), artifact = artifacts[index];
+      const bytes = this.project.store.readArtifact(this.project.projectId, artifact.artifactId);
+      writeFileSync(scope.resolvePath(`${staging}/${name}`, true), bytes, { flag: 'wx' });
+      return { name, sha256: artifact.sha256, artifactId: artifact.artifactId };
+    });
+    renameSync(scope.resolvePath(staging), destination);
+    return { directory: destination, files };
+  }
+
   private build(id: string): BuildRecord { return this.project.store.getRecord('builds', id, this.project.projectId); }
   private async diagnostics(request: ProjectRequest) {
-    const build = this.build(String(request.params.buildId)); let offset = 0;
+    const build = request.params.operationId === undefined ? this.build(String(request.params.buildId)) : this.project.store.listRecords<BuildRecord>('builds', this.project.projectId).find(record => record.operationId === request.params.operationId);
+    if (!build) throw new WorkbenchError('NOT_FOUND', 'No compiler diagnostic result was recorded for this operation.');
+    let offset = 0;
     if (request.params.cursor) {
       try { const cursor = JSON.parse(Buffer.from(String(request.params.cursor), 'base64url').toString('utf8'));
         if (cursor.buildId !== build.buildId || !Number.isSafeInteger(cursor.offset) || cursor.offset < 0 || cursor.offset >= build.diagnostics.length) throw Error(); offset = cursor.offset;
@@ -323,7 +352,8 @@ export class HardwareService {
         validate: async () => { if (signal.aborted) throw new WorkbenchError('CANCELLED', 'Upload cancelled before external execution.'); await validate(); } }, async observation => {
           const bytes = this.project.store.readArtifact(request.projectId, build.uploadArtifact!.artifactId);
           const path = join(this.workRoot, `${receipt.operationId}.hex`); writeFileSync(path, bytes, { flag: 'wx' });
-          const result = await this.arduino.upload({ artifactPath: path, artifactSha256: build.uploadArtifact!.sha256, fqbn: build.fqbn, boardOptions: build.boardOptions, port: observation.transportPath, signal, beforeExecute: async inspection => {
+          const hostOptions = request.params.hostOptions as { verify: boolean; verbose: boolean } | undefined;
+          const result = await this.arduino.upload({ artifactPath: path, artifactSha256: build.uploadArtifact!.sha256, fqbn: build.fqbn, boardOptions: build.boardOptions, port: observation.transportPath, ...hostOptions, signal, beforeExecute: async inspection => {
             const current = await this.currentAsync(build, signal);
             this.manifest(request.expectedProjectRevision);
             const observed = this.devices.status(observation.deviceId)[0];
@@ -340,7 +370,7 @@ export class HardwareService {
             const uploadId = randomUUID();
             this.project.store.putRecord('uploads', uploadId, request.projectId, { uploadId, buildId: build.buildId, artifactId: build.uploadArtifact!.artifactId, artifactSha256: build.uploadArtifact!.sha256, deviceId: observation.deviceId, observation, operationId: receipt.operationId, fqbn: build.fqbn, boardOptions: build.boardOptions, uploadedAt: new Date().toISOString(), uploader: result });
             for (const recorder of this.captures.values()) if (recorder.snapshot().deviceId === observation.deviceId) this.project.store.putRecord('observations', randomUUID(), request.projectId, { kind: 'capture-firmware-transition', recordingId: recorder.recordingId, afterGapIndex: recorder.snapshot().gaps.length - 1, uploadReceiptId: receipt.operationId, firmwareSha256: build.uploadArtifact!.sha256, basis: 'uploader-reported-only' });
-            return { artifacts: [build.uploadArtifact!, ...logs].map(artifactRef), result: { uploadId, buildId: build.buildId, artifactSha256: build.uploadArtifact!.sha256, deviceId: observation.deviceId, verification: 'uploader-reported-only' } };
+            return { artifacts: [build.uploadArtifact!, ...logs].map(artifactRef), result: { uploadId, buildId: build.buildId, artifactSha256: build.uploadArtifact!.sha256, deviceId: observation.deviceId, transportPath: observation.transportPath, verification: 'uploader-reported-only' } };
           } catch { throw new WorkbenchError('OUTCOME_UNKNOWN', 'Uploader ended successfully but its durable receipt could not be finalized. Inspect retained evidence.'); }
         }) });
   }

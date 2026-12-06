@@ -45,6 +45,34 @@ test('native adapter is lazy, read-only and waits for handle/read closure', asyn
   assert.equal(port.closes, 1); assert.equal(port.isOpen, false);
 });
 
+test('only managed standalone can enable fixed native control lines and explicit serial writes', async () => {
+  const writes: Buffer[] = [], controls: { dtr: boolean; rts: boolean }[] = [];
+  const port = Object.assign(new Port(), {
+    set: async (value: { dtr: boolean; rts: boolean }) => { controls.push(value); },
+    write: async (bytes: Buffer) => { writes.push(bytes); },
+  });
+  const binding = () => ({ open: async () => port });
+  const legacy = await new NativeSerialTransport(undefined, binding).open(serialOptions);
+  assert.equal(legacy.write, undefined);
+  assert.deepEqual(controls, []);
+  await legacy.close();
+
+  port.isOpen = true;
+  const managed = await new NativeSerialTransport(undefined, binding, true).open(serialOptions);
+  assert.deepEqual(controls, [{ dtr: true, rts: true }]);
+  await managed.write!(Uint8Array.of(0, 255));
+  assert.deepEqual(writes, [Buffer.from([0, 255])]);
+  port.write = async () => { throw new Error('synthetic driver write failure'); };
+  await assert.rejects(managed.write!(Uint8Array.of(1)), { code: 'OUTCOME_UNKNOWN' });
+  await managed.close();
+  await assert.rejects(managed.write!(Uint8Array.of(2)), { code: 'DEVICE_BUSY' });
+  assert.equal(writes.length, 1);
+
+  const unsupported = new Port();
+  await assert.rejects(new NativeSerialTransport(undefined, () => ({ open: async () => unsupported }), true).open(serialOptions), { code: 'TOOL_UNAVAILABLE' });
+  assert.equal(unsupported.isOpen, false);
+});
+
 test('native disconnect is observable and malformed settings never reach a binding', async () => {
   let opens = 0; const port = new Port();
   const transport = new NativeSerialTransport(undefined, () => ({ open: async () => { opens++; return port; } }));

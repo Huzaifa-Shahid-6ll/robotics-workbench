@@ -9,6 +9,7 @@ export type DeviceObservation = {
 export type SerialOptions = { path: string; baudRate: number; dataBits: 8; stopBits: 1; parity: 'none' };
 export interface SerialConnection {
   close(): Promise<void>;
+  write?(bytes: Uint8Array): Promise<void>;
   onData(listener: (bytes: Uint8Array) => void): () => void;
   onDisconnect(listener: (error?: Error) => void): () => void;
 }
@@ -18,6 +19,7 @@ export type MonitorRequest = { deviceId: string; expectedDeviceObservationId: st
 export type UploadLeaseRequest = { deviceId: string; expectedDeviceObservationId: string; resumeMonitoring: boolean; validate: () => void | Promise<void> };
 type Entry = DeviceSnapshot & {
   connection?: SerialConnection; opening?: Promise<void>; closing?: Promise<void>;
+  writing?: Promise<void>;
   disposeData?: () => void; disposeDisconnect?: () => void;
   subscribers: Set<(bytes: Uint8Array) => void>; baudRate?: number; desired: boolean; upload: boolean;
 };
@@ -89,9 +91,9 @@ export class DeviceCoordinator {
     return entries.map(entry => this.snapshot(entry));
   }
 
-  async monitor(request: MonitorRequest, listener: (bytes: Uint8Array) => void): Promise<{ close(): Promise<void> }> {
+  async monitor(request: MonitorRequest, listener: (bytes: Uint8Array) => void): Promise<{ close(): Promise<void>; send(bytes: Uint8Array): Promise<void> }> {
     const entry = this.current(request.deviceId, request.expectedDeviceObservationId);
-    if (this.stopping || entry.upload || ['blocked', 'outcome-unknown'].includes(entry.state)) throw new WorkbenchError('DEVICE_BUSY', 'Device is busy or requires reconciliation.');
+    if (this.stopping || entry.upload || entry.closing || ['blocked', 'outcome-unknown'].includes(entry.state)) throw new WorkbenchError('DEVICE_BUSY', 'Device is busy or requires reconciliation.');
     if (!Number.isSafeInteger(request.baudRate) || request.baudRate < 1 || request.baudRate > 4000000 || typeof listener !== 'function') throw new WorkbenchError('INVALID_REQUEST', 'Choose a valid explicit serial baud rate and subscriber.');
     if (entry.baudRate !== undefined && entry.baudRate !== request.baudRate && (entry.connection || entry.opening)) throw new WorkbenchError('DEVICE_BUSY', 'Active subscribers use a different baud rate.');
     const subscriber = (bytes: Uint8Array) => listener(bytes);
@@ -99,10 +101,21 @@ export class DeviceCoordinator {
     try { await this.open(entry, request.expectedDeviceObservationId); }
     catch (error) { entry.subscribers.delete(subscriber); throw error; }
     let closed = false;
-    return { close: async () => {
-      if (closed) return; closed = true; entry.subscribers.delete(subscriber);
-      if (!entry.subscribers.size) { entry.desired = false; if (!entry.upload) { await this.closeConnection(entry); if (!['blocked', 'outcome-unknown'].includes(entry.state)) this.set(entry, entry.observation.connected ? 'available' : 'disconnected'); } }
-    } };
+    return {
+      close: async () => {
+        if (closed) return; closed = true; entry.subscribers.delete(subscriber);
+        if (!entry.subscribers.size) { entry.desired = false; if (!entry.upload) { await this.closeConnection(entry); if (!['blocked', 'outcome-unknown'].includes(entry.state)) this.set(entry, entry.observation.connected ? 'available' : 'disconnected'); } }
+      },
+      send: async bytes => {
+        if (!(bytes instanceof Uint8Array) || !bytes.byteLength || bytes.byteLength > 65536) throw new WorkbenchError('INVALID_REQUEST', 'Send between 1 and 65536 serial bytes.');
+        if (closed || !entry.subscribers.has(subscriber) || this.stopping || entry.upload || entry.closing || entry.writing || entry.state !== 'monitoring') throw new WorkbenchError('DEVICE_BUSY', 'Serial send requires the current idle monitor connection.');
+        const connection = entry.connection;
+        if (!connection?.write) throw new WorkbenchError('TOOL_UNAVAILABLE', 'This serial transport does not support sending.');
+        const writing = entry.writing = connection.write(bytes.slice());
+        try { await writing; }
+        finally { if (entry.writing === writing) entry.writing = undefined; }
+      },
+    };
   }
 
   async stopMonitoring(deviceId: string): Promise<void> {
@@ -229,7 +242,7 @@ export class DeviceCoordinator {
     if (!entry.connection && !entry.closing) return;
     if (!entry.closing) {
       const connection = entry.connection!;
-      const closing = Promise.resolve().then(() => connection.close()).then(() => {
+      const closing = Promise.resolve(entry.writing).catch(() => {}).then(() => connection.close()).then(() => {
         if (entry.connection === connection) { entry.disposeData?.(); entry.disposeDisconnect?.(); entry.connection = undefined; }
         if (!entry.upload && entry.state !== 'outcome-unknown') this.release(entry);
       });

@@ -1,0 +1,41 @@
+/* Arc UI CSS recipes adapted under MIT; see ../../packages/webviews/src/ui/THIRD-PARTY-NOTICES.md. */
+button { font-weight: 500; touch-action: manipulation; transition: border-color 120ms ease; }
+button:active:not(:disabled) { border-color: var(--focus); }
+button:disabled { color: var(--muted); cursor: not-allowed; border-style: dashed; }
+.button { border-color: var(--strong); }
+.primary { border-color: var(--accent); }
+.primary:focus-visible { outline-offset: 3px; }
+.top, .sidebar { background: var(--surface); }
+.nav { min-height: 38px; border-radius: 6px; }
+.nav.active { border-color: var(--accent); }
+.section-label, .smallcap { font-weight: 600; }
+.pill, .badge { font-variant-numeric: tabular-nums; font-weight: 500; }
+.pill { background: var(--surface); min-height: 26px; }
+.editor .tabs, .console .head { background: var(--surface); }
+.agent { background: var(--bg); }
+.agent-head { background: var(--surface); }
+.chat > .user { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 12px; }
+.activity { border: 0; border-left: 2px solid var(--line); border-radius: 0; padding: 4px 12px; background: transparent; }
+.filechange { background: var(--surface); border-color: var(--line); }
+.composer { border: 1px solid var(--strong); border-radius: 6px; background: var(--surface); margin: 12px; padding: 12px; }
+.composer:focus-within { border-color: var(--focus); }
+.composer input::placeholder { color: var(--muted); opacity: 1; }
+.canvas { background-color: var(--bg); }
+.canvas-tools { border: 1px solid var(--strong); border-radius: 6px; background: var(--surface); padding: 4px; }
+.inspector { background: var(--surface); }
+.chartcard, .metric, .runtable { border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
+.metric strong { font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+.charthead { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+th { font-weight: 500; background: var(--surface); }
+tbody tr:hover { background: var(--hover); }
+.reviewfiles { background: var(--surface); }
+.reviewfile { border-radius: 4px; }
+.reviewintro { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.diff { border-radius: 6px; overflow: hidden; }
+.toast { border: 1px solid var(--strong); border-radius: 6px; background: var(--surface); box-shadow: var(--shadow); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+@media (forced-colors: active) {
+  button, .button, .pill, .badge, .composer, .canvas-tools, .metric, .chartcard, .diff { border-color: CanvasText; }
+  .nav.active { border-color: Highlight; outline: 1px solid Highlight; }
+  :focus-visible { outline-color: Highlight; }
+}

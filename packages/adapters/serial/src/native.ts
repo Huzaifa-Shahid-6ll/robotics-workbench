@@ -6,6 +6,8 @@ import { canonicalTransportPath, type SerialConnection, type SerialOptions, type
 export interface NativePort {
   readonly isOpen: boolean;
   read(buffer: Buffer, offset: number, length: number): Promise<{ buffer: Buffer; bytesRead: number }>;
+  write?(buffer: Buffer): Promise<void>;
+  set?(options: { dtr: boolean; rts: boolean }): Promise<void>;
   close(): Promise<void>;
 }
 export interface NativeBinding { open(options: SerialOptions): Promise<NativePort> }
@@ -13,7 +15,7 @@ export interface NativeBinding { open(options: SerialOptions): Promise<NativePor
 /** The production composition root supplies its installed, extension-owned package path. */
 export class NativeSerialTransport implements SerialTransport {
   private binding?: NativeBinding;
-  constructor(private readonly bindingPackagePath?: string, private readonly bindingFactory?: () => NativeBinding) {
+  constructor(private readonly bindingPackagePath?: string, private readonly bindingFactory?: () => NativeBinding, private readonly managedStandalone = false) {
     if (bindingPackagePath !== undefined && !isAbsolute(bindingPackagePath)) throw new WorkbenchError('INVALID_REQUEST', 'Native binding package path must be absolute.');
   }
 
@@ -31,6 +33,16 @@ export class NativeSerialTransport implements SerialTransport {
     let port: NativePort;
     try { port = await this.binding.open({ ...options, path: canonicalTransportPath(options.path) }); }
     catch { throw new WorkbenchError('DEVICE_BUSY', 'Serial port could not open; check the selected device and external port ownership.'); }
+    if (this.managedStandalone) {
+      try {
+        if (!port.set || !port.write) throw new WorkbenchError('TOOL_UNAVAILABLE', 'Managed serial requires native control-line and write support.');
+        await port.set({ dtr: true, rts: true });
+      } catch (error) {
+        try { await port.close(); }
+        catch { throw new WorkbenchError('OUTCOME_UNKNOWN', 'Serial setup failed and handle closure was not observed.'); }
+        throw error instanceof WorkbenchError ? error : new WorkbenchError('DEVICE_BUSY', 'Managed serial control lines could not be configured.');
+      }
+    }
     const data = new Set<(bytes: Uint8Array) => void>();
     const disconnected = new Set<(error?: Error) => void>();
     let stopping = false;
@@ -66,6 +78,11 @@ export class NativeSerialTransport implements SerialTransport {
     return {
       onData(listener) { data.add(listener); queueMicrotask(start); return () => data.delete(listener); },
       onDisconnect(listener) { disconnected.add(listener); return () => disconnected.delete(listener); },
+      ...(this.managedStandalone ? { async write(bytes: Uint8Array) {
+        if (stopping || !port.isOpen || !port.write) throw new WorkbenchError('DEVICE_BUSY', 'The current serial port cannot accept writes.');
+        try { await port.write(Buffer.from(bytes)); }
+        catch { throw new WorkbenchError('OUTCOME_UNKNOWN', 'Serial write did not confirm completion. No bytes will be replayed.'); }
+      } } : {}),
       async close() {
         await closePort();
         await loop;

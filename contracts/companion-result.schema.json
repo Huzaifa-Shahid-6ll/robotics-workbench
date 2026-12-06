@@ -10,7 +10,8 @@
         "pid": { "type": "integer", "minimum": 1 },
         "runtimeVersion": { "type": "string", "pattern": "^v24\\." },
         "platform": { "const": "win32" },
-        "arch": { "const": "x64" }
+        "arch": { "const": "x64" },
+        "mode": { "enum": ["standalone-observation", "standalone-shared"] }
       },
       "required": ["state", "pid", "runtimeVersion", "platform", "arch"],
       "additionalProperties": false

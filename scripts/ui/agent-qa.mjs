@@ -98,6 +98,21 @@ try {
   record.checks.push('context facets and stable source/pin intents; proposed versus written review without upload');
 
   await page.getByRole('button', { name: 'Conversation', exact: true }).click();
+  await page.evaluate(() => {
+    const next = structuredClone(window.__fixtureState);
+    const title = 'Repeated read ' + 'long-tool-'.repeat(20);
+    next.task.activities = [{ id: 'observed-first', title, summary: 'First retained source\n' + 'long-evidence-'.repeat(30) }, { id: 'observed-second', title, summary: 'Second retained source' }];
+    window.__push(next);
+  });
+  await page.getByText('Observable tool activity (2)', { exact: true }).click();
+  await page.getByRole('button', { name: /^Repeated read / }).first().click();
+  const retainedSummary = page.getByText('First retained source\n' + 'long-evidence-'.repeat(30), { exact: true });
+  await retainedSummary.waitFor();
+  assert.equal(await retainedSummary.evaluate(e => getComputedStyle(e).whiteSpace), 'pre-wrap');
+  assert.ok(await page.locator('.live-observed-tools').evaluate(e => e.scrollWidth <= e.clientWidth));
+  assert.equal(await page.getByText('Second retained source', { exact: true }).isHidden(), true);
+  await page.evaluate(state => window.__push(state), fixture);
+  record.checks.push('Beautiful tool chips retain separate identities when activity titles repeat');
   await page.getByLabel('Task or follow-up').fill('First line'); await page.getByLabel('Task or follow-up').press('Enter');
   assert.equal(await page.getByLabel('Task or follow-up').inputValue(), 'First line\n');
   assert.equal((await page.evaluate(() => window.__requests)).filter(item => item.type === 'send').length, 0);

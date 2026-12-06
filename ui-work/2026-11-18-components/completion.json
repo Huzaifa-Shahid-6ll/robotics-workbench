@@ -1,0 +1,190 @@
+{
+  "taskId": "TASK-S08",
+  "relatedTaskIds": [
+    "TASK-06",
+    "TASK-07",
+    "TASK-08",
+    "TASK-09",
+    "TASK-10"
+  ],
+  "status": "passed-fixture-and-extension-package",
+  "requirements": [
+    "REQ-UX-01",
+    "REQ-UX-02",
+    "REQ-UX-03",
+    "REQ-UX-04",
+    "REQ-UX-05"
+  ],
+  "owningDocuments": [
+    "D02",
+    "D08",
+    "D41",
+    "D42",
+    "D43",
+    "D44",
+    "D45",
+    "D46",
+    "D47",
+    "D48",
+    "D50"
+  ],
+  "changedFiles": [
+    "packages/webviews/src/ui/arc-controls.css",
+    "packages/webviews/src/ui/THIRD-PARTY-NOTICES.md",
+    "packages/webviews/src/workbench.css",
+    "packages/webviews/src/agent.css",
+    "packages/webviews/src/wiring.css",
+    "packages/webviews/src/documents.css",
+    "packages/webviews/src/telemetry.css",
+    "packages/webviews/src/engineering.css",
+    "standalone/host/robotics-widget.css",
+    "standalone/host/robotics-widget.tsx",
+    "standalone/host/robotics-agent-panel.tsx",
+    "scripts/package.mjs",
+    "scripts/standalone/package.mjs",
+    "scripts/ui/components-qa.mjs",
+    "scripts/ui/wiring-qa.mjs",
+    "Robotics-Design-Preview.html",
+    "Robotics-Standalone-Design-Pack/Robotics-Design-Preview.html",
+    "Robotics-Standalone-Design-Pack/tokens/component-recipes.css",
+    "Robotics-Standalone-Design-Pack/tokens/library-decisions.json",
+    "Robotics-Standalone-Design-Pack/docs/09-shared-component-specifications.md",
+    "docs/design-tokens-and-theming.md",
+    "tasks/standalone/TASK-S08.md",
+    "ui-work/2026-11-18-components/library-review.md",
+    "ui-work/2026-11-18-components/README.md",
+    "ui-work/2026-11-18-components/shoogle-button.json",
+    "ui-work/2026-11-18-components/shoogle-categories.json",
+    "ui-work/2026-11-18-components/shoogle-scoped.json",
+    "ui-work/2026-11-18-components/shoogle-search.json",
+    "ui-work/2026-11-18-components/sources.json",
+    "ui-work/2026-11-18-components/upstream/arc/badge.json",
+    "ui-work/2026-11-18-components/upstream/arc/button.json",
+    "ui-work/2026-11-18-components/upstream/arc/card.json",
+    "ui-work/2026-11-18-components/upstream/arc/empty-state.json",
+    "ui-work/2026-11-18-components/upstream/arc/input.json",
+    "ui-work/2026-11-18-components/upstream/arc/tabs.json",
+    "ui-work/2026-11-18-components/upstream/arc/textarea.json",
+    "ui-work/2026-11-18-components/completion.json"
+  ],
+  "externalConfiguration": {
+    "path": "C:\\Users\\HUZAIFA\\.codex\\config.toml",
+    "section": "mcp_servers.shoogle",
+    "url": "https://mcp.shoogle.dev/mcp",
+    "existingSectionsPreserved": true
+  },
+  "checks": [
+    {
+      "commandOrProcedure": "Read full repository pick-ui-library skill, inspect installed dependencies, fetch official registry documentation with Context7, visit 21 supplied catalog homepages, and retrieve selected Arc registry source.",
+      "result": "passed",
+      "evidence": "ui-work/2026-11-18-components/sources.json; library-review.md; upstream/arc/"
+    },
+    {
+      "commandOrProcedure": "Append mcp_servers.shoogle to existing user config.toml, parse with Python tomllib, connect using installed MCP SDK and execute tools/list and search_registry_items/search_registry_items_scoped.",
+      "result": "passed",
+      "evidence": "ui-work/2026-11-18-components/shoogle-search.json; shoogle-scoped.json; shoogle-categories.json"
+    },
+    {
+      "commandOrProcedure": "npm run build",
+      "result": "passed",
+      "evidence": "artifacts/ui-components-build.log"
+    },
+    {
+      "commandOrProcedure": "Rebuild all five current webview TSX entries using the existing esbuild browser/iife/es2022/minified production settings.",
+      "result": "passed",
+      "evidence": "Packaged CSS/JS bytes were compared by each browser suite."
+    },
+    {
+      "commandOrProcedure": "npm run check",
+      "result": "passed",
+      "evidence": "artifacts/ui-components-check.log; TypeScript, 13 boundary/evidence/release tests and requirement coverage passed."
+    },
+    {
+      "commandOrProcedure": "node scripts/ui/components-qa.mjs",
+      "result": "passed",
+      "evidence": "artifacts/ui-components/result.json; 13 screenshots, shared controls, standalone CSS fixture and both previews."
+    },
+    {
+      "commandOrProcedure": "$env:WORKBENCH_UI_ARTIFACT_ROOT='artifacts/ui-components/agent'; $env:WORKBENCH_UI_EVIDENCE_ROOT='artifacts/ui-components/agent/evidence'; node scripts/ui/agent-qa.mjs",
+      "result": "passed",
+      "evidence": "artifacts/ui-components/agent/evidence/result.json; 15 checks and 25 screenshots."
+    },
+    {
+      "commandOrProcedure": "$env:WORKBENCH_UI_ARTIFACT_ROOT='artifacts/ui-components/wiring'; $env:WORKBENCH_UI_EVIDENCE_ROOT='artifacts/ui-components/wiring/evidence'; node scripts/ui/wiring-qa.mjs",
+      "result": "passed",
+      "evidence": "artifacts/ui-components/wiring/evidence/result.json; 22 checks and 24 screenshots."
+    },
+    {
+      "commandOrProcedure": "$env:WORKBENCH_UI_ARTIFACT_ROOT='artifacts/ui-components/documents'; $env:WORKBENCH_UI_EVIDENCE_ROOT='artifacts/ui-components/documents/evidence'; node scripts/ui/documents-qa.mjs",
+      "result": "passed",
+      "evidence": "artifacts/ui-components/documents/evidence/result.json; 18 checks and 11 screenshots."
+    },
+    {
+      "commandOrProcedure": "$env:WORKBENCH_UI_ARTIFACT_ROOT='artifacts/ui-components/telemetry'; $env:WORKBENCH_UI_EVIDENCE_ROOT='artifacts/ui-components/telemetry/evidence'; node scripts/ui/telemetry-qa.mjs",
+      "result": "passed",
+      "evidence": "artifacts/ui-components/telemetry/evidence/result.json; 17 checks and 29 screenshots."
+    },
+    {
+      "commandOrProcedure": "$env:WORKBENCH_UI_ARTIFACT_ROOT='artifacts/ui-components/engineering'; $env:WORKBENCH_UI_EVIDENCE_ROOT='artifacts/ui-components/engineering/evidence'; node scripts/ui/engineering-qa.mjs",
+      "result": "passed",
+      "evidence": "artifacts/ui-components/engineering/evidence/result.json; 9 checks and 22 screenshots."
+    },
+    {
+      "commandOrProcedure": "$taskTests = @(rg --files artifacts/tests/packages/webviews/test -g '*.test.cjs'); node --test --test-concurrency=2 $taskTests",
+      "result": "passed",
+      "evidence": "artifacts/ui-components-view-tests.log; 25 tests passed."
+    },
+    {
+      "commandOrProcedure": "node --test scripts/standalone/agent-panel.test.mjs",
+      "result": "passed",
+      "evidence": "artifacts/ui-components-standalone-tests.log; 3 boundary tests passed."
+    },
+    {
+      "commandOrProcedure": "python -S scripts/validate_pack.py",
+      "result": "passed",
+      "evidence": "artifacts/ui-components-pack-validation.log; 50 documents, no errors or warnings."
+    },
+    {
+      "commandOrProcedure": "node --check scripts/ui/components-qa.mjs; node --check scripts/package.mjs; node --check scripts/standalone/package.mjs; node --check scripts/ui/wiring-qa.mjs",
+      "result": "passed",
+      "evidence": "All syntax checks exited zero."
+    },
+    {
+      "commandOrProcedure": "node scripts/package.mjs",
+      "result": "passed",
+      "evidence": "artifacts/ui-components-package.log; 7 negative inspection tests and 295-file VSIX inspection passed."
+    },
+    {
+      "commandOrProcedure": "Inspect VSIX with Python zipfile: Arc copyright in notices, refreshed CSS recipe in all five bundled stylesheets, nonempty version/license on every generated inventory entry.",
+      "result": "passed",
+      "evidence": "artifacts/robotics-workbench-0.1.0.vsix; artifacts/license-inventory.json"
+    },
+    {
+      "commandOrProcedure": "Visually inspect shared controls, agent conversation, standalone CSS fixture and design-preview code/experiment/wiring/review screenshots.",
+      "result": "passed",
+      "evidence": "artifacts/ui-components/; synthetic browser screenshots only."
+    },
+    {
+      "commandOrProcedure": "Initial wiring browser suite and initial gallery theme-transition contrast run.",
+      "result": "failed",
+      "evidence": "artifacts/ui-components/wiring-qa.log; artifacts/ui-components/failure.png. Wiring render synchronization and theme text/background transitions were corrected; final suites passed."
+    },
+    {
+      "commandOrProcedure": "Rebuild/package and run the changed standalone native desktop UI.",
+      "result": "not-run",
+      "evidence": "No native desktop acceptance is claimed for this source refresh."
+    }
+  ],
+  "remainingGates": [
+    "Native standalone rebuild/package/smoke for changed styles.",
+    "Windows screen-reader speech and OS DPI checks remain in TASK-S16.",
+    "D04 G6 and D48 full-release gates are not established by this source refresh."
+  ],
+  "limitations": [
+    "All UI fixture facts are synthetic; no hardware or live provider execution was used as visual evidence.",
+    "No paid or unlicensed catalog source was imported. Seven Arc registry payloads are retained for inspection; only selected CSS recipes are adapted into the runtime.",
+    "No dependency manifest or lockfile change.",
+    "Shoogle is configured in Codex; the current session queried it through the installed SDK rather than claiming hot-loaded native tool availability."
+  ],
+  "vsixSha256": "be213fea29ae1d7372709309f640b3ae52d66375d80673c958d19d88b0d94ff1"
+}

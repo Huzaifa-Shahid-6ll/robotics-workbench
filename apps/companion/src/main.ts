@@ -1,6 +1,6 @@
 import { createServer } from 'node:net';
 import { createHash } from 'node:crypto';
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { isControlRequest, isRequestId, isProjectRequest, methodPolicies, WorkbenchError, type ControlResponse, type ProjectResponse } from '@robotics-workbench/contracts';
 import { ProjectService } from './project-service';
@@ -21,8 +21,15 @@ if (!process.send || process.platform !== 'win32' || process.arch !== 'x64' || !
 }
 
 // This pipe reserves ownership only; it never accepts control messages.
+const standaloneObservation = process.argv.includes('--standalone-observation');
+const standaloneShared = process.argv.includes('--standalone-shared');
+if (standaloneShared && (standaloneObservation || !['--project-root', '--data-root', '--arduino-path', '--arduino-config-path'].every(option => /^[a-z]:[\\/]/i.test(toolOption(option) ?? '')))) {
+  process.stderr.write('Standalone shared mode requires trusted local project, data, CLI and CLI configuration paths.\n');
+  process.exit(1);
+}
 const owner = createServer(socket => socket.destroy());
-const pipe = `\\\\.\\pipe\\robotics-workbench-${createHash('sha256').update(homedir().toLowerCase()).digest('hex').slice(0, 24)}`;
+const ownershipHome = standaloneShared ? userInfo().homedir : homedir();
+const pipe = `\\\\.\\pipe\\robotics-workbench-${createHash('sha256').update(ownershipHome.toLowerCase()).digest('hex').slice(0, 24)}`;
 let ready = false;
 let stopping = false;
 let project: ProjectService | undefined;
@@ -41,7 +48,7 @@ function configuredAgents(): AgentService {
   configuredWiring();
   configuredDocuments();
   configuredTelemetry();
-  return agents ??= new AgentService(configuredProject(), configuredHardware(), { codexPath: option('--codex-path'), opencodePath: option('--opencode-path'), nodePath: process.execPath, mcpScript: join(__dirname, 'mcp-stdio.js') });
+  return agents ??= new AgentService(configuredProject(), configuredHardware(), { codexPath: option('--codex-path'), opencodePath: option('--opencode-path'), nodePath: process.execPath, mcpScript: join(__dirname, 'mcp-stdio.js'), standalone: standaloneShared });
 }
 
 function configuredDocuments(): DocumentService { const bound = configuredProject(); return bound.references as DocumentService ?? new DocumentService(bound); }
@@ -53,7 +60,7 @@ function configuredHardware(): HardwareService {
   const arduinoPath = args.includes('--arduino-path') ? args[args.indexOf('--arduino-path') + 1] : '';
   if (arduinoPath && !isAbsolute(arduinoPath)) throw new WorkbenchError('UNAUTHORIZED_SCOPE', 'Arduino CLI settings require an absolute executable path.');
   const nativePath = args.includes('--native-binding-path') ? args[args.indexOf('--native-binding-path') + 1] : join(__dirname, 'vendor/node_modules/@serialport/bindings-cpp');
-  hardware = new HardwareService(configuredProject(), arduinoPath, nativePath);
+  hardware = new HardwareService(configuredProject(), arduinoPath, nativePath, { arduinoConfigPath: standaloneShared ? toolOption('--arduino-config-path') : undefined });
   return hardware;
 }
 
@@ -100,6 +107,12 @@ process.on('message', async (message: unknown) => {
   if (ready && !stopping && envelope && isRequestId(envelope.requestId) &&
       isProjectRequest(message)) {
     try {
+      if (standaloneObservation) {
+        throw new WorkbenchError('UNAUTHORIZED_SCOPE', 'Standalone observation has no companion project authority. Use the native Arduino controls.');
+      }
+      if (!standaloneShared && (message.method === 'standalone.serial' || message.params.hostOptions !== undefined)) {
+        throw new WorkbenchError('UNAUTHORIZED_SCOPE', 'Native hardware options require the managed standalone host.');
+      }
       const base = ['project.snapshot', 'component.inspect', 'connections.query', 'operation.get', 'operation.cancel', 'device.status'].includes(message.method);
       if (['project.snapshot', 'device.status'].includes(message.method)) configuredHardware();
       if (message.method === 'project.snapshot') {
@@ -141,7 +154,8 @@ process.on('message', async (message: unknown) => {
     send({ schemaVersion: 1, requestId: message.requestId, result: { state: 'stopping' } }, stop);
   } else {
     send({ schemaVersion: 1, requestId: message.requestId, result: {
-      state: 'ready', pid: process.pid, runtimeVersion: process.version, platform: 'win32', arch: 'x64'
+      state: 'ready', pid: process.pid, runtimeVersion: process.version, platform: 'win32', arch: 'x64',
+      ...(standaloneObservation ? { mode: 'standalone-observation' } : standaloneShared ? { mode: 'standalone-shared' } : {}),
     } });
   }
 });

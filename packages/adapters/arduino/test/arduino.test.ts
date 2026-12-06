@@ -28,7 +28,7 @@ class FakeRunner {
     if (args.includes('--help')) return result('--output-dir --build-path --show-properties --board-options --input-file');
     if (args[0] === 'board') return result(JSON.stringify({ detected_ports: [{ port: { address: 'COM22', protocol: 'serial', label: 'Synthetic Uno', properties: { vid: '0x2341', pid: '0x0043', serialNumber: 'fixture' } }, matching_boards: [{ name: 'Arduino Uno', fqbn: 'arduino:avr:uno' }] }] }));
     if (args[0] === 'upload') return result(JSON.stringify({ success: true }));
-    const sketch = String(args.at(-1)), buildPath = String(args[args.indexOf('--build-path') + 1]);
+    const sketch = String(args.at(args.includes('--config-file') ? -3 : -1)), buildPath = String(args[args.indexOf('--build-path') + 1]);
     const props = [`runtime.platform.path=${!args.includes('--show-properties=expanded') && this.compilePlatform ? this.compilePlatform : this.platform}`, `build.path=${buildPath}`, `build.source.path=${sketch}`, `build.project_name=${basename(sketch)}.ino`, 'compiler.cpp.flags=-Os'];
     if (args.includes('--show-properties=expanded')) return result(JSON.stringify({ success: true, builder_result: { build_properties: props } }));
     this.onCompile?.();
@@ -63,6 +63,22 @@ test('saved ordinary sketch compiles through literal arguments and selects only 
   assert.deepEqual(readFileSync(join(root, 'Sketch', 'Sketch.ino')), original);
   assert.ok(runner.calls.every(call => !call.args.includes('--upload') && !call.args.includes('--programmer') && !call.args.includes('--port')));
   const second = await adapter.compile(input()); assert.equal(second.inputFingerprint, compiled.inputFingerprint, 'Operation-specific staging paths do not change build currency.');
+});
+
+test('managed adapter passes an explicit configuration argument and hashes it in build identity', async t => {
+  const { directory, runner, input } = fixture(t);
+  const config = join(directory, 'Arduino profile settings.yaml');
+  writeFileSync(config, 'directories: {}\n');
+  const adapter = new ArduinoAdapter(runner, process.execPath, join(directory, 'managed-work'), config);
+  const build = await adapter.compile({ ...input(), warnings: 'all', verbose: true });
+  assert.equal(build.toolchain.configuration.configFileSha256, hash('directories: {}\n'));
+  assert.ok(runner.calls.every(call => call.args.at(-2) === '--config-file' && call.args.at(-1) === config));
+  assert.ok(runner.calls.at(-1)!.args.includes('--verbose'));
+  const artifact = build.uploadArtifact!;
+  await adapter.upload({ artifactPath: artifact.path, artifactSha256: artifact.sha256, fqbn: build.fqbn, port: 'COM22', verify: true });
+  assert.ok(runner.calls.at(-1)!.args.includes('--verify'));
+  writeFileSync(config, 'directories: {}\n# changed\n');
+  await assert.rejects(adapter.assertCurrent(build), { code: 'REVISION_CONFLICT' });
 });
 
 test('board options, source and locally edited library contents change complete build identity', async t => {

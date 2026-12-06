@@ -64,6 +64,12 @@ lifecycle. The native host explicitly requests a 1–60 second capture and a bau
 from the application bound, using 8N1; a valid numeric baud is not a guarantee
 that a particular adapter supports it.
 
+The managed standalone path in [TASK-S06](../tasks/standalone/TASK-S06.md)
+adds an explicit native Send action on that same coordinator. Its durable
+observations record byte length, SHA-256, and separate intent and driver
+completion evidence. The monitor and plotter receive a bounded display stream.
+Retained capture subscribes to raw bytes independently of the display.
+
 [RawRecorder](../packages/adapters/serial/src/recorder.ts) preserves JSONL
 base64 bytes, session/sequence identity, monotonic host receive time, UTC receive
 time and the known upload receipt/hash or explicit unknown. Raw retention is

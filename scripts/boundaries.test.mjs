@@ -24,6 +24,7 @@ function violations(path, source) {
     if (path.startsWith('packages/contracts/') && /^\.\.\/\.\.\/\.\.\/contracts\/[^/]+\.schema\.json$/.test(name)) return false;
     if (path.startsWith('packages/contracts/') && typeOnly && name === '../../../contracts/provider-adapter') return false;
     if (name.startsWith('.') && !posix.normalize(posix.join(posix.dirname(path), name)).startsWith(moduleRoot)) return true;
+    if (path.startsWith('packages/webviews/src/ui/beautiful/') && ['react-dom', 'class-variance-authority', 'clsx', 'tailwind-merge', 'glimm', 'iconoir-react', 'liveline'].includes(name)) return false;
     if (path.startsWith('packages/webviews/')) return !(typeOnly && name === '@robotics-workbench/contracts') && !name.startsWith('.') && !['react', 'react-dom/client', 'react/jsx-runtime', '@xyflow/react', '@xyflow/react/dist/style.css', 'uplot', 'uplot/dist/uPlot.min.css', '@robotics-workbench/contracts/telemetry', '@robotics-workbench/contracts/cad', '@robotics-workbench/contracts/kicad'].includes(name);
     if (path.startsWith('packages/contracts/')) return name === 'vscode' || name.startsWith('node:') || name.includes('/apps/');
     if (path.startsWith('packages/domain/')) return !name.startsWith('.') && name !== '@robotics-workbench/contracts';
@@ -52,6 +53,11 @@ test('boundary checker rejects hostile renderer imports and exports', () => {
   }
   assert.equal(violations('packages/webviews/src/view.ts', "import type { ControlResponse } from '@robotics-workbench/contracts';").length, 0);
   assert.equal(violations('packages/webviews/src/view.ts', "import { isParserProfile } from '@robotics-workbench/contracts/telemetry';").length, 0);
+  for (const name of ['react-dom', 'class-variance-authority', 'clsx', 'tailwind-merge', 'glimm', 'iconoir-react', 'liveline']) {
+    assert.equal(violations('packages/webviews/src/ui/beautiful/components/view.tsx', `import x from '${name}';`).length, 0);
+    assert.equal(violations('packages/webviews/src/view.ts', `import x from '${name}';`).length, 1);
+  }
+  assert.equal(violations('packages/webviews/src/ui/beautiful/components/view.tsx', "import x from 'node:fs';").length, 1);
   assert.equal(violations('packages/contracts/src/telemetry.ts', "import fs from 'node:fs';").length, 1);
   for (const feature of ['cad', 'kicad']) {
     assert.equal(violations('packages/webviews/src/view.ts', `import { validate } from '@robotics-workbench/contracts/${feature}';`).length, 0);

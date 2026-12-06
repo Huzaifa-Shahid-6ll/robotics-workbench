@@ -6,7 +6,14 @@ export async function auditContrast(page, theme, screen) {
   await page.keyboard.press('Tab');
   await focus.focus();
   const result = await page.evaluate(({ theme, screen }) => {
-    const color = text => { const n = text.match(/[\d.]+/g)?.map(Number); if (!n || n.length < 3) throw Error(`Unsupported computed color ${text}`); return [n[0], n[1], n[2], n[3] ?? 1]; };
+    const canvas = document.createElement('canvas').getContext('2d');
+    const color = text => {
+      if (/^rgba?\(/.test(text)) { const n = text.match(/[\d.]+/g).map(Number); return [n[0], n[1], n[2], n[3] ?? 1]; }
+      if (!canvas) throw Error('A canvas is required to measure modern CSS colors.');
+      canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = text; canvas.fillRect(0, 0, 1, 1);
+      const pixel = canvas.getImageData(0, 0, 1, 1).data;
+      return [pixel[0], pixel[1], pixel[2], pixel[3] / 255];
+    };
     const blend = (front, back) => [0, 1, 2].map(i => front[i] * front[3] + back[i] * (1 - front[3])).concat(1);
     const background = element => { const ancestors = []; for (let e = element; e; e = e.parentElement) ancestors.unshift(e); return ancestors.reduce((value, e) => blend(color(getComputedStyle(e).backgroundColor), value), [255, 255, 255, 1]); };
     const luminance = rgb => rgb.slice(0, 3).map(x => { const c = x / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }).reduce((s, n, i) => s + n * [.2126, .7152, .0722][i], 0);

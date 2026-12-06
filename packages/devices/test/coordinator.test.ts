@@ -67,6 +67,25 @@ test('upload waits for actual close, excludes concurrent opens/uploads and resum
   await subscriber.close(); await coordinator.shutdown();
 });
 
+test('an accepted serial write settles before monitor closure and upload; a new write cannot cross the lease', async () => {
+  const transport = new FakeSerialTransport(true), writing = deferred(), bytes: Uint8Array[] = [];
+  const coordinator = new DeviceCoordinator({ open: async options => Object.assign(await transport.open(options), {
+    write: async (value: Uint8Array) => { bytes.push(value); await writing.promise; },
+  }) });
+  const selected = observation(); coordinator.observe(selected);
+  const monitor = await coordinator.monitor(request(selected), () => {});
+  const connection = transport.connection('COM3');
+  const sent = monitor.send(Uint8Array.of(7));
+  const uploadRun = coordinator.withUpload(upload(selected), async () => { assert.equal(connection.closed, true); return true; });
+  await assert.rejects(monitor.send(Uint8Array.of(9)), { code: 'DEVICE_BUSY' });
+  assert.equal(connection.closeRequested, false);
+  writing.resolve(); await sent; await connection.closeStarted;
+  transport.finishPendingCloses();
+  assert.equal(await uploadRun, true);
+  assert.deepEqual(bytes, [Uint8Array.of(7)]);
+  await monitor.close(); await coordinator.shutdown();
+});
+
 test('two device aliases cannot obtain competing handles or uploader leases', async () => {
   const transport = new FakeSerialTransport(); const coordinator = new DeviceCoordinator(transport); const first = observation(), alias = observation('\\\\.\\com3');
   coordinator.observe(first); coordinator.observe(alias);

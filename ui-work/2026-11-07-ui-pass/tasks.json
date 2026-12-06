@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 1,
+  "baseline": "67f4a89",
+  "tasks": [
+    {
+      "taskId": "UI-001",
+      "packet": "TASK-11",
+      "owner": "root",
+      "status": "done",
+      "dependsOn": [],
+      "documents": [
+        "D41",
+        "D42",
+        "D45",
+        "D47"
+      ],
+      "requirements": [
+        "REQ-UX-41",
+        "REQ-UX-42",
+        "REQ-UX-47"
+      ],
+      "writeScope": [
+        "packages/webviews/src/agent.css",
+        "ui-work/2026-11-07-ui-pass",
+        "packages/webviews/src/workbench.css",
+        "packages/webviews/src/agent.tsx",
+        "packages/webviews/src/wiring.tsx",
+        "packages/webviews/src/documents.tsx",
+        "packages/webviews/src/telemetry.tsx",
+        "packages/webviews/src/engineering.tsx"
+      ],
+      "acceptanceIds": [
+        "AC-D42-01",
+        "AC-D42-02",
+        "AC-D47-05"
+      ],
+      "verification": "All five production-bundle browser fixtures and development host.",
+      "changedFiles": [
+        "packages/webviews/src/workbench.css",
+        "packages/webviews/src/agent.css",
+        "packages/webviews/src/agent.tsx",
+        "packages/webviews/src/wiring.tsx",
+        "packages/webviews/src/documents.tsx",
+        "packages/webviews/src/telemetry.tsx",
+        "packages/webviews/src/engineering.tsx"
+      ],
+      "evidence": [
+        "agent-browser",
+        "wiring-browser",
+        "documents-browser",
+        "telemetry-browser",
+        "engineering-browser"
+      ],
+      "blockers": []
+    },
+    {
+      "taskId": "UI-002",
+      "packet": "TASK-06",
+      "owner": "root",
+      "status": "done",
+      "dependsOn": [],
+      "documents": [
+        "D27",
+        "D41",
+        "D44",
+        "D45",
+        "D47"
+      ],
+      "requirements": [
+        "REQ-UX-44",
+        "REQ-UX-45",
+        "REQ-UX-47"
+      ],
+      "writeScope": [
+        "packages/webviews/src/agent.tsx",
+        "packages/webviews/src/agent.css",
+        "scripts/ui/agent-qa.mjs"
+      ],
+      "acceptanceIds": [
+        "AC-D43-05",
+        "AC-D44-01",
+        "AC-D47-03"
+      ],
+      "verification": "Draft changes during acknowledgment, view restoration, theme and narrow layouts.",
+      "changedFiles": [
+        "packages/webviews/src/agent.tsx",
+        "packages/webviews/src/agent.css",
+        "scripts/ui/agent-qa.mjs"
+      ],
+      "evidence": [
+        "agent-browser"
+      ],
+      "blockers": []
+    },
+    {
+      "taskId": "UI-003",
+      "packet": "TASK-07",
+      "owner": "wiring",
+      "status": "done",
+      "dependsOn": [],
+      "documents": [
+        "D34",
+        "D35",
+        "D41",
+        "D44",
+        "D45",
+        "D47"
+      ],
+      "requirements": [
+        "REQ-UX-44",
+        "REQ-UX-45",
+        "REQ-UX-47"
+      ],
+      "writeScope": [
+        "packages/webviews/src/wiring.tsx",
+        "packages/webviews/src/wiring.css",
+        "scripts/ui/wiring-qa.mjs"
+      ],
+      "acceptanceIds": [
+        "AC-D45-03",
+        "AC-D47-02"
+      ],
+      "verification": "Keyboard table interaction, filtering and endpoint fixture.",
+      "changedFiles": [
+        "packages/webviews/src/wiring.tsx",
+        "packages/webviews/src/wiring.css",
+        "scripts/ui/wiring-qa.mjs"
+      ],
+      "evidence": [
+        "wiring-browser"
+      ],
+      "blockers": []
+    },
+    {
+      "taskId": "UI-004",
+      "packet": "TASK-09",
+      "owner": "telemetry",
+      "status": "done",
+      "dependsOn": [],
+      "documents": [
+        "D33",
+        "D39",
+        "D41",
+        "D44",
+        "D47"
+      ],
+      "requirements": [
+        "REQ-UX-44",
+        "REQ-UX-47"
+      ],
+      "writeScope": [
+        "packages/webviews/src/telemetry.tsx",
+        "packages/webviews/src/telemetry.css",
+        "scripts/ui/telemetry-qa.mjs"
+      ],
+      "acceptanceIds": [
+        "AC-D42-03",
+        "AC-D44-01"
+      ],
+      "verification": "Fixture capture, retained time bases and series isolation.",
+      "changedFiles": [
+        "packages/webviews/src/telemetry.tsx",
+        "packages/webviews/src/telemetry.css",
+        "scripts/ui/telemetry-qa.mjs"
+      ],
+      "evidence": [
+        "telemetry-browser"
+      ],
+      "blockers": []
+    },
+    {
+      "taskId": "UI-005",
+      "packet": "TASK-08/TASK-10",
+      "owner": "engineering",
+      "status": "done",
+      "dependsOn": [],
+      "documents": [
+        "D36",
+        "D37",
+        "D38",
+        "D41",
+        "D44",
+        "D47"
+      ],
+      "requirements": [
+        "REQ-UX-44",
+        "REQ-UX-47"
+      ],
+      "writeScope": [
+        "packages/webviews/src/documents.tsx",
+        "packages/webviews/src/documents.css",
+        "packages/webviews/src/engineering.tsx",
+        "packages/webviews/src/engineering.css",
+        "scripts/ui/documents-qa.mjs",
+        "scripts/ui/engineering-qa.mjs",
+        "packages/webviews/test/engineering.test.ts",
+        "packages/webviews/test/documents.test.ts"
+      ],
+      "acceptanceIds": [
+        "AC-D44-01",
+        "AC-D47-03"
+      ],
+      "verification": "Document keyboard navigation, artifact provenance and unavailable fixtures.",
+      "changedFiles": [
+        "packages/webviews/src/documents.tsx",
+        "packages/webviews/src/documents.css",
+        "packages/webviews/src/engineering.tsx",
+        "packages/webviews/src/engineering.css",
+        "packages/webviews/test/engineering.test.ts",
+        "scripts/ui/documents-qa.mjs",
+        "scripts/ui/engineering-qa.mjs",
+        "packages/webviews/test/documents.test.ts"
+      ],
+      "evidence": [
+        "documents-browser",
+        "engineering-browser"
+      ],
+      "blockers": []
+    },
+    {
+      "taskId": "UI-006",
+      "packet": "TASK-11",
+      "owner": "root",
+      "status": "done",
+      "dependsOn": [],
+      "documents": [
+        "D13",
+        "D43",
+        "D44",
+        "D46",
+        "D48"
+      ],
+      "requirements": [
+        "REQ-UX-43",
+        "REQ-UX-44",
+        "REQ-UX-46"
+      ],
+      "writeScope": [
+        "apps/extension/src/extension.ts",
+        "apps/extension/src/recovery-controller.ts",
+        "apps/extension/src/task-review.ts",
+        "apps/extension/test/host.ts",
+        "apps/extension/test/task-review.test.ts",
+        "apps/extension/test/task11-manual-conflict-host.ts"
+      ],
+      "acceptanceIds": [
+        "AC-D46-01",
+        "AC-D46-03",
+        "AC-D46-06"
+      ],
+      "verification": "Native command and recovery coverage; avoid live mutations.",
+      "changedFiles": [
+        "apps/extension/src/extension.ts",
+        "apps/extension/src/task-review.ts",
+        "apps/extension/test/host.ts",
+        "apps/extension/test/task-review.test.ts",
+        "apps/extension/test/task11-manual-conflict-host.ts"
+      ],
+      "evidence": [
+        "software",
+        "packaged-host"
+      ],
+      "blockers": []
+    },
+    {
+      "taskId": "UI-007",
+      "packet": "TASK-11/TASK-12",
+      "owner": "root and independent reviewer",
+      "status": "blocked",
+      "dependsOn": [
+        "UI-001",
+        "UI-002",
+        "UI-003",
+        "UI-004",
+        "UI-005",
+        "UI-006"
+      ],
+      "documents": [
+        "D44",
+        "D47",
+        "D48",
+        "D49"
+      ],
+      "requirements": [
+        "REQ-UX-44",
+        "REQ-UX-47"
+      ],
+      "writeScope": [
+        "ui-work/2026-11-07-ui-pass",
+        "ui-work/2026-11-07-ui-pass/assets.json",
+        "ui-work/2026-11-07-ui-pass/decisions.md",
+        "ui-work/2026-11-07-ui-pass/handoff.md",
+        "ui-work/2026-11-07-ui-pass/motion.md",
+        "ui-work/2026-11-07-ui-pass/README.md",
+        "ui-work/2026-11-07-ui-pass/reference-map.md",
+        "ui-work/2026-11-07-ui-pass/review.md",
+        "ui-work/2026-11-07-ui-pass/screen-coverage.json",
+        "ui-work/2026-11-07-ui-pass/tasks.json",
+        "ui-work/2026-11-07-ui-pass/validate.mjs",
+        "ui-work/2026-11-07-ui-pass/verification.json",
+        "ui-work/2026-11-07-ui-pass/screenshots/manifest.json"
+      ],
+      "acceptanceIds": [
+        "AC-D44-01",
+        "AC-D47-06"
+      ],
+      "verification": "Integrated build, five webview fixtures, native host and package.",
+      "changedFiles": [
+        "ui-work/2026-11-07-ui-pass/assets.json",
+        "ui-work/2026-11-07-ui-pass/decisions.md",
+        "ui-work/2026-11-07-ui-pass/handoff.md",
+        "ui-work/2026-11-07-ui-pass/motion.md",
+        "ui-work/2026-11-07-ui-pass/README.md",
+        "ui-work/2026-11-07-ui-pass/reference-map.md",
+        "ui-work/2026-11-07-ui-pass/review.md",
+        "ui-work/2026-11-07-ui-pass/screen-coverage.json",
+        "ui-work/2026-11-07-ui-pass/tasks.json",
+        "ui-work/2026-11-07-ui-pass/validate.mjs",
+        "ui-work/2026-11-07-ui-pass/verification.json",
+        "ui-work/2026-11-07-ui-pass/screenshots/manifest.json"
+      ],
+      "evidence": [
+        "typescript-and-contracts",
+        "software",
+        "package",
+        "packaged-host",
+        "native-visual",
+        "windows-screen-reader",
+        "live-integration"
+      ],
+      "blockers": [
+        "Current manual host appearance, keyboard and 200% zoom checks remain open.",
+        "Screen-reader participation was stopped by the user in the prior release task.",
+        "D49 supported-platform applicability and current live integration remain separate G6 gates."
+      ]
+    },
+    {
+      "taskId": "UI-008",
+      "packet": "TASK-11/TASK-12",
+      "owner": "unassigned",
+      "status": "planned",
+      "dependsOn": [
+        "UI-006"
+      ],
+      "documents": [
+        "D43",
+        "D44",
+        "D45",
+        "D47",
+        "D48",
+        "D49"
+      ],
+      "requirements": [
+        "REQ-UX-43",
+        "REQ-UX-44",
+        "REQ-UX-45",
+        "REQ-UX-47"
+      ],
+      "writeScope": [],
+      "acceptanceIds": [
+        "AC-D44-01",
+        "AC-D47-01"
+      ],
+      "verification": "Close remaining implementation and native verification gaps listed in screen coverage.",
+      "changedFiles": [],
+      "evidence": [],
+      "blockers": []
+    }
+  ]
+}

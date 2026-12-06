@@ -11,7 +11,7 @@ export type ControlRequest = {
   params: Record<string, never>;
 };
 export type ControlResult =
-  | { state: 'ready'; pid: number; runtimeVersion: string; platform: 'win32'; arch: 'x64' }
+  | { state: 'ready'; pid: number; runtimeVersion: string; platform: 'win32'; arch: 'x64'; mode?: 'standalone-observation' | 'standalone-shared' }
   | { state: 'stopping' };
 export type ControlResponse = { schemaVersion: 1; requestId: string } & (
   | { result: ControlResult; error?: never }

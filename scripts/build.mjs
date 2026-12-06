@@ -1,6 +1,9 @@
 import { build } from 'esbuild';
 import { mkdir, readdir, copyFile, writeFile, glob } from 'node:fs/promises';
 import { stageNativeRuntime } from './native-runtime.mjs';
+import { buildBeautiful } from './ui/build-beautiful.mjs';
+
+await buildBeautiful({ catalog: true });
 
 await mkdir('apps/extension/dist/schemas', { recursive: true });
 const common = { bundle: true, platform: 'node', format: 'cjs', target: 'node24', sourcemap: false, logLevel: 'info' };

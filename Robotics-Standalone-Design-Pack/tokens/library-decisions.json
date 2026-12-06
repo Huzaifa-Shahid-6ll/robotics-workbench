@@ -1,0 +1,26 @@
+{
+  "status": "existing dependencies retained; Arc source CSS recipes integrated 2026-11-18; native packaged refresh not yet tested",
+  "retainExistingWhenSuitable": true,
+  "host": "pinned Arduino/Theia",
+  "editor": "host Monaco",
+  "primitives": "existing native HTML and host controls; pick-ui-library recommends Base UI if a new custom overlay becomes necessary",
+  "recipes": "Arc MIT button/input/badge/tabs/empty-state CSS adapted to existing semantic tokens; source ledger in ui-work/2026-11-18-components",
+  "tables": "existing semantic tables; no table dependency added",
+  "wiring": "existing React Flow 12.12.1",
+  "telemetry": "existing uPlot 1.6.32",
+  "icons": "Lucide plus existing native icons and custom electrical SVG",
+  "motion": "CSS; optional Motion",
+  "deferred": [
+    "Rive",
+    "new 3D runtime",
+    "additional UI kits"
+  ],
+  "gates": [
+    "host shared React version",
+    "portals and focus",
+    "keyboard conflict handling",
+    "licenses and notices",
+    "offline packaging",
+    "bundle/performance measurement"
+  ]
+}

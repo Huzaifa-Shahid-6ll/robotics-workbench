@@ -7,7 +7,7 @@ import { isRequestId, WorkbenchError } from '@robotics-workbench/contracts';
 
 export type ToolchainInspection = {
   schemaVersion: 1; executablePath: string; executableSha256: string; version: string; checkedAt: string;
-  configuration: { directories: { data: string; user: string; downloads: string } };
+  configuration: { directories: { data: string; user: string; downloads: string }; configFileSha256?: string };
   cores: { id: string; version: string }[]; libraries: unknown[];
   capabilities: { compileJson: true; exactFileUpload: true; supportedUploadFqbns: readonly string[] };
   helpSha256: { compile: string; upload: string };
@@ -22,9 +22,10 @@ export type CompileResult = {
   toolchain: ToolchainInspection; buildProperties: Record<string, string>; libraryInputs: InputTree[];
   diagnostics: CompileDiagnostic[]; outputs: BuildOutput[]; uploadArtifact?: BuildOutput;
   process: ProcessResult; limitations: string[]; operationDirectory: string;
+  nativeSummary?: { buildPath: string; executableSectionsSize: { name: string; size: number; maxSize: number }[] };
 };
 export type BuildResult = CompileResult;
-export type CompileInput = { snapshot: SourceSnapshot; sketchRelativePath: string; rootSketchName?: string; fqbn: string; boardOptions: Record<string, string>; warnings?: 'none' | 'default' | 'more' | 'all'; signal?: AbortSignal };
+export type CompileInput = { snapshot: SourceSnapshot; sketchRelativePath: string; rootSketchName?: string; fqbn: string; boardOptions: Record<string, string>; warnings?: 'none' | 'default' | 'more' | 'all'; verbose?: boolean; signal?: AbortSignal };
 const sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 const object = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const stable = (value: unknown): string => Array.isArray(value) ? `[${value.map(stable).join(',')}]` : value && typeof value === 'object' ? `{${Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => `${JSON.stringify(key)}:${stable(item)}`).join(',')}}` : JSON.stringify(value);
@@ -120,16 +121,18 @@ function normalizedProperties(input: Record<string, string>, operation: string):
 export class ArduinoAdapter {
   readonly executable: string;
   readonly workRoot: string;
-  constructor(private readonly runner: Pick<ProcessRunner, 'run'>, executable: string, workRoot: string) {
+  constructor(private readonly runner: Pick<ProcessRunner, 'run'>, executable: string, workRoot: string, private readonly configPath?: string) {
     if (!isAbsolute(executable) || /\.(?:cmd|bat)$/i.test(executable) || !isAbsolute(workRoot) || /^\\\\|^\/\//.test(workRoot)) fail('INVALID_REQUEST', 'Select an existing native CLI executable and a local owned work directory.');
     try { this.executable = realpathSync(executable); if (!statSync(this.executable).isFile()) throw Error(); }
     catch { fail('TOOL_UNAVAILABLE', 'Arduino CLI is unavailable at the selected path; editing remains available.'); }
+    if (configPath && (!isAbsolute(configPath) || !existsSync(configPath) || !lstatSync(configPath).isFile())) fail('INVALID_REQUEST', 'Select an existing local Arduino CLI configuration file.');
     mkdirSync(workRoot, { recursive: true }); this.workRoot = realpathSync(workRoot);
   }
   private run(args: string[], signal?: AbortSignal, cwd = this.workRoot, timeoutMs = 15000, logDirectory?: string): Promise<ProcessResult> {
-    return this.runner.run({ executable: this.executable, args, cwd, signal, timeoutMs, maxOutputBytes: 1024 * 1024, ...(logDirectory ? { logDirectory } : {}) });
+    return this.runner.run({ executable: this.executable, args: this.configPath ? [...args, '--config-file', this.configPath] : args, cwd, signal, timeoutMs, maxOutputBytes: 1024 * 1024, ...(logDirectory ? { logDirectory } : {}) });
   }
   async inspect(signal?: AbortSignal): Promise<ToolchainInspection> {
+    const configFileSha256 = this.configPath ? hashFile(this.configPath) : undefined;
     const commands = [['version', '--json'], ['config', 'get', 'directories', '--json'], ['core', 'list', '--json'], ['lib', 'list', '--json'], ['compile', '--help'], ['upload', '--help']];
     const results: ProcessResult[] = [];
     for (const args of commands) { const result = await this.run(args, signal); successful(result, `Arduino ${args[0]} inspection`); results.push(result); }
@@ -140,8 +143,9 @@ export class ArduinoAdapter {
     const platforms = json(results[2]).platforms, libraries = json(results[3]).installed_libraries;
     if (!Array.isArray(platforms) || !Array.isArray(libraries) || platforms.length > 1000 || libraries.length > 10000) fail('INVALID_REQUEST', 'Arduino installation inventory is malformed.');
     if (!['--output-dir', '--build-path', '--show-properties', '--board-options'].every(flag => results[4].stdout.includes(flag)) || !results[5].stdout.includes('--input-file')) fail('UNSUPPORTED_ENVIRONMENT', 'Selected CLI lacks the tested exact-artifact workflow.');
+    if (this.configPath && hashFile(this.configPath) !== configFileSha256) fail('REVISION_CONFLICT', 'Arduino CLI configuration changed during toolchain inspection.');
     return { schemaVersion: 1, executablePath: this.executable, executableSha256: hashFile(this.executable), version, checkedAt: new Date().toISOString(),
-      configuration: { directories: { data, user, downloads } }, cores: platforms.filter(item => object(item).installed_version).map(item => ({ id: string(object(item).id, 256), version: string(object(item).installed_version, 128) })),
+      configuration: { directories: { data, user, downloads }, ...(configFileSha256 ? { configFileSha256 } : {}) }, cores: platforms.filter(item => object(item).installed_version).map(item => ({ id: string(object(item).id, 256), version: string(object(item).installed_version, 128) })),
       libraries, capabilities: { compileJson: true, exactFileUpload: true, supportedUploadFqbns: platforms.some(item => object(item).id === 'arduino:avr' && object(item).installed_version === '1.8.8') ? ['arduino:avr:uno'] : [] }, helpSha256: { compile: sha(results[4].stdout), upload: sha(results[5].stdout) } };
   }
   async discover(signal?: AbortSignal): Promise<DiscoveredPort[]> {
@@ -205,7 +209,7 @@ export class ArduinoAdapter {
     successful(probe, 'Arduino build-property inspection');
     const buildProperties = properties(object(json(probe).builder_result).build_properties);
     const before = await this.inputTrees(toolchain, buildProperties, input.signal);
-    const processResult = await this.run([...common, '--json', sketch], input.signal, operationDirectory, 180000, logs);
+    const processResult = await this.run([...common, ...(input.verbose ? ['--verbose'] : []), '--json', sketch], input.signal, operationDirectory, 180000, logs);
     if (!processResult.terminationObserved || processResult.cancelled || processResult.timedOut) successful(processResult, 'Arduino compile');
     const response = json(processResult), success = processResult.exitCode === 0 && response.success === true;
     const builder = object(response.builder_result), diagnosticText = [typeof response.compiler_err === 'string' ? response.compiler_err : '', processResult.stderr].filter(Boolean).join('\n');
@@ -220,11 +224,11 @@ export class ArduinoAdapter {
     }
     const actualProperties = builder.build_properties ? properties(builder.build_properties) : buildProperties;
     const after = await this.inputTrees(toolchain, actualProperties, input.signal);
-    if (stable(before) !== stable(after) || hashFile(this.executable) !== toolchain.executableSha256) fail('REVISION_CONFLICT', 'Toolchain or library contents changed during compilation.');
+    if (stable(before) !== stable(after) || hashFile(this.executable) !== toolchain.executableSha256 || (this.configPath && hashFile(this.configPath) !== toolchain.configuration.configFileSha256)) fail('REVISION_CONFLICT', 'Toolchain, configuration or library contents changed during compilation.');
     const saved = scope.snapshotSource({ paths: input.snapshot.files.map(file => file.path), host: () => ({ dirtyPaths: [] }),
       libraryRoots: input.snapshot.libraries.map((library, index) => ({ id: library.id, root: materialized.libraries[index], paths: library.files.map(file => file.path) })) });
     if (saved.sha256 !== input.snapshot.sha256) fail('ARTIFACT_MISMATCH', 'Compiled staged source no longer matches the immutable input snapshot.');
-    const inputFingerprint = sha(stable({ source: input.snapshot.sha256, fqbn: input.fqbn, boardOptions: input.boardOptions, warnings,
+    const inputFingerprint = sha(stable({ source: input.snapshot.sha256, fqbn: input.fqbn, boardOptions: input.boardOptions, warnings, ...(input.verbose ? { verbose: true } : {}),
       cli: { path: toolchain.executablePath, version: toolchain.version, sha256: toolchain.executableSha256 }, cores: toolchain.cores,
       configuration: toolchain.configuration, properties: normalizedProperties(actualProperties, operationDirectory), inputs: before }));
     const outputs: BuildOutput[] = [];
@@ -235,11 +239,13 @@ export class ArduinoAdapter {
     const uploadArtifact = input.fqbn === 'arduino:avr:uno' ? outputs.find(item => basename(item.path) === `${basename(sketch)}.ino.hex`) : undefined;
     if (success && !outputs.length) fail('ARTIFACT_MISMATCH', 'Compiler reported success without nonempty output artifacts.');
     if (success && input.fqbn === 'arduino:avr:uno' && !uploadArtifact) fail('ARTIFACT_MISMATCH', 'Uno compilation did not produce the expected ordinary .ino.hex artifact.');
+    const sections = Array.isArray(builder.executable_sections_size) ? builder.executable_sections_size.slice(0, 50).map(object).flatMap(section => typeof section.name === 'string' && section.name.length <= 100 && typeof section.size === 'number' && Number.isSafeInteger(section.size) && typeof section.max_size === 'number' && Number.isSafeInteger(section.max_size) ? [{ name: section.name, size: section.size, maxSize: section.max_size }] : []) : [];
     return { succeeded: success, sourceSnapshotId: input.snapshot.sourceSnapshotId, sourceSha256: input.snapshot.sha256, inputFingerprint, fqbn: input.fqbn, boardOptions: { ...input.boardOptions }, warnings,
       toolchain, buildProperties: actualProperties, libraryInputs: before, diagnostics, outputs, ...(uploadArtifact ? { uploadArtifact } : {}), process: processResult, operationDirectory,
+      ...(success ? { nativeSummary: { buildPath, executableSectionsSize: sections } } : {}),
       limitations: input.fqbn === 'arduino:avr:uno' ? [] : ['Physical uploading for this FQBN is unverified and disabled.'] };
   }
-  async upload(input: { artifactPath: string; artifactSha256: string; fqbn: string; port: string; boardOptions?: Record<string, string>; signal?: AbortSignal; beforeExecute?: (inspection: ToolchainInspection) => void | Promise<void> }): Promise<ProcessResult> {
+  async upload(input: { artifactPath: string; artifactSha256: string; fqbn: string; port: string; boardOptions?: Record<string, string>; verify?: boolean; verbose?: boolean; signal?: AbortSignal; beforeExecute?: (inspection: ToolchainInspection) => void | Promise<void> }): Promise<ProcessResult> {
     if (input.fqbn !== 'arduino:avr:uno') fail('UNSUPPORTED_ENVIRONMENT', 'Only the separately validated Uno upload recipe is enabled.');
     if (!isAbsolute(input.artifactPath) || !/^[a-f0-9]{64}$/.test(input.artifactSha256) || !/^(?:\\\\\.\\)?COM[1-9][0-9]{0,5}$/i.test(input.port) || !input.artifactPath.endsWith('.hex') || /with_bootloader/i.test(basename(input.artifactPath))) fail('INVALID_REQUEST', 'Upload requires the exact ordinary Uno hex and selected local serial port.');
     if (hashFile(input.artifactPath) !== input.artifactSha256) fail('ARTIFACT_MISMATCH', 'Selected artifact bytes changed; no uploader was launched.');
@@ -250,6 +256,7 @@ export class ArduinoAdapter {
     await input.beforeExecute?.(inspection);
     if (input.signal?.aborted) fail('CANCELLED', 'Upload was cancelled before external execution.');
     if (hashFile(input.artifactPath) !== input.artifactSha256) fail('ARTIFACT_MISMATCH', 'Selected artifact changed before uploader launch.');
-    return this.run(['upload', ...boardArguments(input.fqbn, input.boardOptions ?? {}), '--port', input.port, '--input-file', input.artifactPath, '--json'], input.signal, directory, 120000, join(directory, 'logs'));
+    if (this.configPath && hashFile(this.configPath) !== inspection.configuration.configFileSha256) fail('REVISION_CONFLICT', 'Arduino CLI configuration changed before uploader launch.');
+    return this.run(['upload', ...boardArguments(input.fqbn, input.boardOptions ?? {}), '--port', input.port, '--input-file', input.artifactPath, ...(input.verify ? ['--verify'] : []), ...(input.verbose ? ['--verbose'] : []), '--json'], input.signal, directory, 120000, join(directory, 'logs'));
   }
 }

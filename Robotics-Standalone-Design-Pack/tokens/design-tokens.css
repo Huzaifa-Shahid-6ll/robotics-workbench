@@ -1,0 +1,37 @@
+/* Generated from design-tokens.json; map roles to host theme API during integration. */
+:root[data-theme="dark"] {
+  --rw-background-app: #111418;
+  --rw-surface-main: #181D23;
+  --rw-surface-elevated: #212831;
+  --rw-surface-hover: #29333E;
+  --rw-border-subtle: #303B47;
+  --rw-border-strong: #647487;
+  --rw-text-primary: #E8EDF3;
+  --rw-text-secondary: #A9B5C4;
+  --rw-interaction-accent: #5BD6C5;
+  --rw-interaction-selected: #173D3B;
+  --rw-focus-ring: #8CB4FF;
+  --rw-status-success: #74D6A0;
+  --rw-status-warning: #F3C66A;
+  --rw-status-error: #FF929B;
+  --rw-text-onAccent: #111418;
+  --rw-syntax-keyword: #C3A2F2;
+}
+:root[data-theme="light"] {
+  --rw-background-app: #F3F5F7;
+  --rw-surface-main: #FFFFFF;
+  --rw-surface-elevated: #FFFFFF;
+  --rw-surface-hover: #E9EEF3;
+  --rw-border-subtle: #DCE2E8;
+  --rw-border-strong: #7B8998;
+  --rw-text-primary: #18212B;
+  --rw-text-secondary: #526174;
+  --rw-interaction-accent: #087C70;
+  --rw-interaction-selected: #DDF3EF;
+  --rw-focus-ring: #245BCC;
+  --rw-status-success: #167443;
+  --rw-status-warning: #875900;
+  --rw-status-error: #B42335;
+  --rw-text-onAccent: #FFFFFF;
+  --rw-syntax-keyword: #7040A0;
+}

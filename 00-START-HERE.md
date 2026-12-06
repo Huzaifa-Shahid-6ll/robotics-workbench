@@ -22,7 +22,7 @@ The 50 documents are UTF-8 Markdown with stable IDs. `doc-manifest.json` is the 
 3. Load only that task's owning contracts and examples. Inspect the actual repository and machine before assuming dependencies or versions exist.
 4. Implement one reviewable slice. Run its checks, retain evidence, and report remaining blockers without labeling them complete.
 
-The user has already selected the extension foundation and Codex/OpenCode. Do not restart framework discovery or silently change to a standalone IDE. No cloud account/billing backend is required.
+This route describes the existing VS Code baseline and Codex/OpenCode integration. For the user-authorized standalone migration, start at the [standalone backlog](tasks/standalone/README.md) and ADR-013 in D08. No cloud account/billing backend is required.
 
 ## CLI access
 

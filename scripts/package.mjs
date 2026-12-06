@@ -11,6 +11,12 @@ const inputs = JSON.parse(await readFile('artifacts/bundle-inputs.json', 'utf8')
 const roots = [...new Set(inputs.map(path => path.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1]).filter(Boolean))];
 const inventory = [];
 let notices = 'Bundled third-party code, including the Windows x64 SerialPort native runtime.\n';
+const arcNotice = 'packages/webviews/src/ui/THIRD-PARTY-NOTICES.md';
+notices += '\n\n' + await readFile(arcNotice, 'utf8');
+inventory.push({ name: 'Arc UI control recipes', version: 'source-2026-11-18', license: 'MIT', source: 'https://uiarc.dev/license', licensePath: arcNotice, bundled: true });
+const beautifulNotice = 'packages/webviews/src/ui/beautiful/LICENSE';
+notices += '\n\nBeautiful UI\n' + await readFile(beautifulNotice, 'utf8');
+inventory.push({ name: 'Beautiful UI', version: '44a274e598395ab61e7c96c26fda2758780253b7', license: 'MIT', source: 'https://github.com/slev12397/beautiful-ui', licensePath: beautifulNotice, bundled: true });
 for (const root of roots.sort()) {
   const pkg = JSON.parse(await readFile(`${root}/package.json`, 'utf8'));
   let license;

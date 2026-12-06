@@ -1,0 +1,22 @@
+{
+  "durationMs": {
+    "fast": 100,
+    "standard": 160,
+    "spatial": 220
+  },
+  "easing": {
+    "standard": "cubic-bezier(0.2,0,0,1)"
+  },
+  "reducedMotion": {
+    "spatial": "instant",
+    "loops": "static-status",
+    "opacity": "instant"
+  },
+  "neverAnimate": [
+    "pointer-tracking",
+    "typing",
+    "serial-data-arrival",
+    "synthetic-telemetry-interpolation"
+  ],
+  "progress": "measured-events-only"
+}

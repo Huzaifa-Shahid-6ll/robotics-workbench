@@ -1,0 +1,16 @@
+{
+  "version": "1.0",
+  "date": "2026-11-07",
+  "mode": "approved-direction-design-specification-and-preview",
+  "approved": ["reference mapping", "charcoal and teal", "light and dark themes", "Plex typography with fallbacks", "restrained motion"],
+  "deliverables": ["20 Markdown specifications", "machine-readable tokens", "offline four-screen prototype", "validation record"],
+  "production_implementation": "not_in_scope",
+  "hardware_testing": "not_tested",
+  "native_host_testing": "not_tested",
+  "learning": {
+    "kind": "project_decision",
+    "observation": "User explicitly chose multiple task-specific references rather than one uniform composition.",
+    "application": "Keep shared typography, color roles and controls while preserving different canvas, review, experiment and table layouts.",
+    "generalization": "Not promoted to a global rule; preference is specific to this engineering workspace."
+  }
+}

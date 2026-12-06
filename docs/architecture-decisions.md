@@ -17,7 +17,7 @@ requirement_ids: [REQ-ARCH-01, REQ-ARCH-03, REQ-ARCH-04, REQ-PROD-05]
 
 | ID | Decision and rationale | Rejected default | Revisit only when |
 |---|---|---|---|
-| ADR-001 | VS Code extension, preserving native editing/search/diffs/terminal | Arduino IDE/Theia/Code OSS fork or new Electron shell | A required workflow cannot be implemented through stable host APIs |
+| ADR-001 | VS Code extension, preserving native editing/search/diffs/terminal. Retained as the supported baseline during ADR-013. | Originally rejected: Arduino IDE/Theia/Code OSS fork or new Electron shell | See ADR-013 for the standalone migration |
 | ADR-002 | TypeScript extension and small local Node companion; React only for custom webviews | Cloud backend or distributed services | Measured process/ABI constraints require a different local runtime |
 | ADR-003 | Ordinary files plus versioned workbench.json own source/design intent | Database owns all editable engineering files | A concrete interoperability problem has a reviewed migration plan |
 | ADR-004 | SQLite owns operational records; artifact bytes stored separately by digest | Graph database, full event sourcing, initial vector service | Proven query/scale constraints exceed the simple model |
@@ -29,6 +29,9 @@ requirement_ids: [REQ-ARCH-01, REQ-ARCH-03, REQ-ARCH-04, REQ-PROD-05]
 | ADR-010 | Host theme, native controls, compact panels | Marketing-site styling imposed on IDE chrome | Host affordances demonstrably cannot represent required state |
 | ADR-011 | Exact retrieval and bounded evidence before semantic indexing | Mandatory embeddings/RAG infrastructure | Measured document retrieval failures justify adding a replaceable index |
 | ADR-012 | One foreground task owner by default, bounded review delegation | General multi-agent scheduler in the product | Repeated independent workloads demonstrate a need and safe ownership rules exist |
+| ADR-013 | User-authorized standalone migration spike on pinned Arduino IDE 2.3.10. Build the host separately from the Node 24 service and use a thin native Theia contribution. Preserve Arduino workflows and the working extension until parity and release gates pass. | Replacing the editor/toolchain, rebuilding the IDE from mock screens, or migrating production data during the spike | If pinned native APIs, one hardware authority or parity cannot be demonstrated, keep the extension and follow the migration plan's fallback decision tree |
+
+ADR-013 supersedes the extension-only foundation restriction for the isolated standalone lane. D01–D04 and D13 still describe the original host and its behavioral guarantees. The [standalone backlog](../tasks/standalone/README.md) owns the new task order; the [standalone design pack](../Robotics-Standalone-Design-Pack/README.md) owns the new visual direction. Existing project, persistence, protocol, permission and hardware meanings remain authoritative. The spike can observe native Arduino state and start an unbound companion; native and agent effects may share a project only after S06 proves one hardware authority.
 
 ## Authority and identity rules
 

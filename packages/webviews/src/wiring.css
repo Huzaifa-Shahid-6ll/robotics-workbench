@@ -12,7 +12,7 @@
 .table-scroll:focus-visible { outline: 2px solid var(--workbench-focus); outline-offset: 2px; }
 .wiring-app table { border-collapse: collapse; width: 100%; min-width: 50em; text-align: start; }
 .wiring-app th, .wiring-app td { padding: var(--workbench-space) var(--workbench-gap); border-bottom: 1px solid var(--workbench-divider); vertical-align: top; height: 28px; }
-.wiring-app th { font-weight: 600; text-align: start; }
+.wiring-app th { font-weight: 500; text-align: start; }
 .wiring-app th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; max-inline-size: min(12em, 40cqi); background: var(--workbench-canvas); overflow-wrap: anywhere; }
 .wiring-app th .link-button:hover { background: transparent; text-decoration: underline; }
 .wiring-app tbody tr:last-child > * { border-bottom: none; }
@@ -21,7 +21,7 @@
 .wiring-app tr[aria-selected=true] .link-button { color: inherit; }
 .wiring-app td { max-width: 280px; overflow-wrap: anywhere; }
 .wiring-app td small, .endpoint { display: block; }
-.wiring-inspector { display: grid; gap: var(--workbench-padding); border: 1px solid var(--workbench-divider); border-radius: 6px; padding: var(--workbench-padding); }
+.wiring-inspector { display: grid; gap: var(--workbench-padding); border: 1px solid var(--workbench-divider); border-radius: var(--workbench-content-radius); padding: var(--workbench-padding); background: var(--workbench-raised); }
 .wiring-inspector details { border-top: 1px solid var(--workbench-divider); padding-top: var(--workbench-space); }
 .wiring-inspector details > p, .wiring-inspector details > button { margin-block: var(--workbench-gap); }
 .pin-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 1fr); gap: var(--workbench-gap); padding-block: var(--workbench-gap); border-bottom: 1px solid var(--workbench-divider); }

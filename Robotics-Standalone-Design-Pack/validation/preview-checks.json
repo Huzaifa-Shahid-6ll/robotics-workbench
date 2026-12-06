@@ -1,0 +1,27 @@
+{
+  "scope": "Static design preview validation; no host, backend, hardware, or browser rendering verified",
+  "html_bytes": 30044,
+  "checks": {
+    "javascript_syntax": true,
+    "unique_ids": true,
+    "four_screens": true,
+    "all_navigation_targets_exist": true,
+    "no_external_resource_dependencies": true,
+    "reduced_motion_rule_present": true,
+    "simulated_data_label_present": true,
+    "purple_syntax_and_plot_theme_tokens": true
+  },
+  "rendered_qa": "not_tested",
+  "rendered_qa_reason": "Chromium failed before opening a page: process_singleton_posix.cc socket() failed Operation not permitted. Retry with no-zygote and single-process produced same error. Bundled Playwright browser unavailable.",
+  "fixture": {
+    "project": "Greenhouse Rover",
+    "sketch": "main.ino",
+    "port": "COM3",
+    "all_data": "illustrative; no hardware connection"
+  },
+  "required_follow_up": [
+    "Render all four screens in both themes at 1366x768 and 1280x720",
+    "Check keyboard focus and browser zoom at 125% and 150%",
+    "Measure overflow, contrast and native-host integration"
+  ]
+}

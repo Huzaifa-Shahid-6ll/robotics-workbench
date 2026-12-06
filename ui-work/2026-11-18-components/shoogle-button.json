@@ -1,0 +1,8 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"query\": \"button\",\n  \"registries\": [\n    \"uiarc\",\n    \"beui\",\n    \"reui\",\n    \"beautifului\",\n    \"termcn\",\n    \"shadcn\",\n    \"aceternity\"\n  ],\n  \"pagination\": {\n    \"hasMore\": false,\n    \"limit\": 30,\n    \"offset\": 0,\n    \"total\": 0\n  },\n  \"items\": [],\n  \"unknownRegistries\": [\n    \"uiarc\",\n    \"beui\",\n    \"reui\",\n    \"beautifului\",\n    \"termcn\",\n    \"shadcn\",\n    \"aceternity\"\n  ],\n  \"totalResults\": 0,\n  \"timestamp\": \"2026-11-18T02:25:52.013Z\"\n}"
+    }
+  ]
+}

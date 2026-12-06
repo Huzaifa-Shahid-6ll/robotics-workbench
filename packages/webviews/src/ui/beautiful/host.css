@@ -1,0 +1,54 @@
+/* Workbench tokens take precedence over the upstream demo palette. */
+.beautiful-ui[data-host] {
+  --page: var(--workbench-canvas);
+  --canvas: var(--workbench-canvas);
+  --surface: var(--workbench-raised);
+  --inset: var(--workbench-field);
+  --hover: var(--workbench-hover);
+  --hover-2: var(--workbench-hover);
+  --ink: var(--workbench-text);
+  --ink-2: var(--workbench-muted);
+  --ink-3: var(--workbench-muted);
+  --line: var(--workbench-divider);
+  --line-strong: var(--workbench-border-strong);
+  --line-soft: var(--workbench-divider);
+  --field: var(--workbench-field);
+  --stripe-bg: var(--workbench-canvas);
+  --stripe: transparent;
+  --accent: var(--workbench-focus);
+  --accent-ink: var(--workbench-text);
+  --accent-tint: var(--workbench-field);
+  --green: var(--workbench-text);
+  --green-tint: var(--workbench-field);
+  --orange: var(--workbench-text);
+  --orange-tint: var(--workbench-field);
+  --red: var(--workbench-error);
+  --red-tint: var(--workbench-field);
+  --font-sans: var(--vscode-font-family, system-ui);
+  --font-mono: var(--vscode-editor-font-family, monospace);
+  --shadow-btn: 0 0 0 1px var(--workbench-border-strong);
+  --shadow-card: 0 0 0 1px var(--workbench-divider);
+  --shadow-raised: var(--shadow-card);
+  --shadow-overlay: var(--shadow-card);
+  --radius-control: var(--workbench-radius);
+  --radius-card: var(--workbench-content-radius);
+  min-width: 0;
+  color: var(--workbench-text);
+  background: var(--workbench-canvas);
+  font: inherit;
+}
+.beautiful-ui[data-host] :is(button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--workbench-focus); outline-offset: 2px; }
+.beautiful-ui[data-host] :is(button, input, textarea, select) { min-height: 28px; }
+.beautiful-ui[data-host] [class*="text-[1"] { font-size: max(12px, 0.95em); }
+.beautiful-ui[data-host] pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.beautiful-ui[data-host] .max-w-95 { max-width: 100%; }
+.beautiful-ui[data-host] .text-white { color: var(--workbench-text); }
+.beautiful-ui[data-host] .live-observed-tools { max-width: 100%; }
+.beautiful-ui[data-host] .live-observed-tools button { height: auto; min-height: 28px; flex-wrap: wrap; }
+.beautiful-ui[data-host] .live-observed-tools button .font-medium { min-width: 0; flex: 1 1 auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.beautiful-ui[data-host] .live-observed-tools .truncate { white-space: pre-wrap; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.beautiful-ui[data-host] *, .beautiful-ui[data-host] *::before, .beautiful-ui[data-host] *::after { animation: none !important; transition: none !important; }
+@media (forced-colors: active) {
+  .beautiful-ui { --ink: CanvasText; --ink-2: CanvasText; --ink-3: CanvasText; --surface: Canvas; --inset: Canvas; --line: CanvasText; --line-strong: CanvasText; --accent: Highlight; }
+  .beautiful-ui :is(button, input, textarea, select):focus-visible { outline: 2px solid Highlight !important; }
+}

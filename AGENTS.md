@@ -15,6 +15,8 @@ requirement_ids: [REQ-PROD-01, REQ-ARCH-06, REQ-AGENT-06]
 
 Read [00-START-HERE.md](00-START-HERE.md) for authority and document routing. This file governs coding-agent conduct; it does not contain live device facts, account credentials, or current COM assignments. Explicit user instructions override these project defaults. Do not manufacture approvals or infer a physical measurement from a design diagram.
 
+For the user-authorized standalone migration, follow ADR-013 in [D08](docs/architecture-decisions.md) and the [standalone task lane](tasks/standalone/README.md). The extension remains the baseline and fallback. The standalone host spike does not relax the data, document, hardware or evidence rules below.
+
 ## Before changing code
 
 - Inspect the repository, existing instructions, working tree, and relevant task packet. Preserve unrelated user changes.

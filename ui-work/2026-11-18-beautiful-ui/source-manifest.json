@@ -1,0 +1,231 @@
+{
+  "origin": "https://github.com/slev12397/beautiful-ui",
+  "commit": "44a274e598395ab61e7c96c26fda2758780253b7",
+  "license": "MIT",
+  "files": [
+    {
+      "upstreamPath": "components/primitives/LoadingState.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/LoadingState.tsx",
+      "upstreamSha256": "eb1bdcddcd2dbdfe1232b3bf3d7dfd0912ef9b6e0fb1a9b095cb423778e8a8d1",
+      "sha256": "fbed2fd747f13b517d40982c97f02f8b27d52c4f692d46dd58809f2ee66ed34d",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/ThinkingState.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/ThinkingState.tsx",
+      "upstreamSha256": "3d73617406120fad93fd15c67054a59debb9e43ccd385a21e2f48a7fb4036e24",
+      "sha256": "7135f713a5898e32e8246eaf85983a69e437f898aec7bf0bbb7006cb6e32021f",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/StreamingText.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/StreamingText.tsx",
+      "upstreamSha256": "8b17569fbc9c75aef1f82a5310f2402209cc8ab1b13f65fdd71251cb1e1f14d3",
+      "sha256": "f6b277cc42651b55180af3f89de36e67980fca62fe6711c9f41cea9a4efbd6e6",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/ApprovalCard.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/ApprovalCard.tsx",
+      "upstreamSha256": "5e90ba19b79f4d385a34e9cf703b15e819c72df93d70a72c8c01aa85d500ca95",
+      "sha256": "02b351d70abd3d2d4b1cf5d59035110533a523d21dcc65406ebdb3bf7b1dff74",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/ToolChips.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/ToolChips.tsx",
+      "upstreamSha256": "dc06a0ec805825622bf622f0f56cc8305f79751fe7fcb55727a59869b443c9c8",
+      "sha256": "4654063c5bf9d480f41e376950e56f3b17ac4e2c515412d720404df202124c81",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/TaskRows.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/TaskRows.tsx",
+      "upstreamSha256": "7a81c2a264528405826b8ac9db9e92d4c14ef6fa3fcdb39010022df3cf4c0920",
+      "sha256": "20c1c92d791c4bac8e4289babdb6ee04b7eccd583284b3047cac1222ca6aa184",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/ChatComposer.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/ChatComposer.tsx",
+      "upstreamSha256": "1b8ac6cd342a5ccab92c0e0265d7431a35703e23496bd85c4cf64d883e6cc7f5",
+      "sha256": "77bf16c2c4db5eb9e449fc1aff78e34f17461ac697c8e5d1431fd56ad80dad89",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/PromptBar.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/PromptBar.tsx",
+      "upstreamSha256": "1f2ff02adae3f1fe80b00fd0ef1c54c3558e8638502c1b7d71b1d0000dfceb5a",
+      "sha256": "b7b8cec8e8de00ee4fc9281d5a0fd3fe6f8254782f302663dbe69e5b67ae014b",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/RecommendationCard.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/RecommendationCard.tsx",
+      "upstreamSha256": "fe4c56f271f147bb84cdef3f2c7238bdc9eb9a5643a0e4a949e62adb9e25abba",
+      "sha256": "9e86c78ad2d34530ecf0c45a01968cf189d1b17f4cd7717300214fa5d784b0f8",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/ContextCards.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/ContextCards.tsx",
+      "upstreamSha256": "64cdf631c76bbe1516a9580237599e45657f8ce2691a512286c1ce062da78ee0",
+      "sha256": "2e6d23effecdfeead0fcdb36f9e3a15ff03491e8b7439799f618382239a9b572",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/DiffTable.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/DiffTable.tsx",
+      "upstreamSha256": "e15f0958af2c25dc112a8b90b16f20243a34392f96b300cee513afe82ec55460",
+      "sha256": "2fa13b8ded4c23681d7bb7069ef0131bb5d6573f1a92307d7931d6f3b2ee8a4f",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/RecordsTable.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/RecordsTable.tsx",
+      "upstreamSha256": "e96875352a82d06cdb96e7657db2adbf51d70c8697e4f8ef584086e933f38f29",
+      "sha256": "0d6d3ea804408e219ee5f96c74606052395eaeb5d6794e366429a6d7be80cb7c",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/FilterTable.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/FilterTable.tsx",
+      "upstreamSha256": "7075a6ff652f2a539f835a4ed77e4357404906aff4ba5fb786255965d7aefa74",
+      "sha256": "f4ac1fb9ca5350d8054a963e6d41e4f4a59a24a6f04df1f157f878d5af100752",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/SidebarNav.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/SidebarNav.tsx",
+      "upstreamSha256": "06a0685ab35c16789231ee1947b4efd7f49adc50ae1f0ce4e0f7a2f2e35a6a59",
+      "sha256": "251bc343da3e425d49eed56aed2230ff7d7f7785cfb3d49058594a17dfc9901c",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/SearchList.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/SearchList.tsx",
+      "upstreamSha256": "9fdb3720c5bc06f62915317f967f7ae0fe340e4f9c6181731794558e2248b3bf",
+      "sha256": "90dd4444e2c03c4f58577bb8ac42d0ee9c0cc0667d3db01c34eb2df89c9b044c",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/Flowchart.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/Flowchart.tsx",
+      "upstreamSha256": "2f1a0e7c29df38916a06cdbc00f6d1ce043bf9052bc2bb3e780beaa339077d23",
+      "sha256": "d44ed79b4c4c3bdae00505499068928413ce733a0eae40197501bf84a6d68dc0",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/InsightCards.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/InsightCards.tsx",
+      "upstreamSha256": "7d6def83506070a8316759f82e531dc56b2d2d1b9e76bf6c95e2ef0c3fb69ff2",
+      "sha256": "7d6def83506070a8316759f82e531dc56b2d2d1b9e76bf6c95e2ef0c3fb69ff2",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/CodeBlock.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/CodeBlock.tsx",
+      "upstreamSha256": "8a6226378fae2334cc3070abf3b768cc09c99e47f711cca4db013a3441b5abe5",
+      "sha256": "4c7a91fac661c77088ac3f07ec1fb452226fcc673f6b0d88ed41ce6ea9736224",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/FineTuneCard.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/FineTuneCard.tsx",
+      "upstreamSha256": "fb8df4d8c5aabbb399d115b143af39fcf3bf8a00b77bd7375a01a77ee8e93c24",
+      "sha256": "136716814dee707a326df92e87a3377a05fe292276566c9161b339325f01c030",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/SelectionActions.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/SelectionActions.tsx",
+      "upstreamSha256": "5447a5488c3d390bc877acde5e0c3c04096ec89b2ee5b12d11e2523032c007c6",
+      "sha256": "38b551fa4c34a25e962d63cac05c5acefe82c4d3440c320560104c44f0dd36a1",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/AgentScreen.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/AgentScreen.tsx",
+      "upstreamSha256": "d1697b2d93f8c4ad5d065c58c6b1f2331acba125f496fac35000439d988f6c75",
+      "sha256": "cbb5b806b69d477411e7c07c3f54fb8f8bef552f69451b391c4f53e8fab2801d",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/primitives/GlideMenu.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/primitives/GlideMenu.tsx",
+      "upstreamSha256": "2b8b64092740dad23aed3367b1e7eaa3e15a8bc0a2ed559c3dec13bb4ba2e00f",
+      "sha256": "2b8b64092740dad23aed3367b1e7eaa3e15a8bc0a2ed559c3dec13bb4ba2e00f",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/atoms/Button.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/atoms/Button.tsx",
+      "upstreamSha256": "1d939f68820366648a7b3292b88001da41253154bc49494be60cb8188100f0b0",
+      "sha256": "fb37cf482244b7b8f695c3df0b77efc5fcac7cd694f7930804b53a2cbd26813e",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/atoms/EntityChip.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/atoms/EntityChip.tsx",
+      "upstreamSha256": "d8c194f2adf0a48af9ab20c70361cd3ba4f89636f267200ef6263a32af432e52",
+      "sha256": "d8c194f2adf0a48af9ab20c70361cd3ba4f89636f267200ef6263a32af432e52",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/atoms/ValuePill.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/atoms/ValuePill.tsx",
+      "upstreamSha256": "685ca5fba3cccfc1bc23bc6203c066567c200809e83d5d81d3c3491d0a4c9a0a",
+      "sha256": "685ca5fba3cccfc1bc23bc6203c066567c200809e83d5d81d3c3491d0a4c9a0a",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/atoms/Shimmer.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/atoms/Shimmer.tsx",
+      "upstreamSha256": "f93280df5726018b9efec117ea9fe90e6e128d0b530250553bf4a4aee9363c28",
+      "sha256": "a09d3619b87cb048c8da70c9fdb241bf3010e868edefbfd90e5a9bdbb0c2c6b4",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "components/atoms/StreamText.tsx",
+      "path": "packages/webviews/src/ui/beautiful/components/atoms/StreamText.tsx",
+      "upstreamSha256": "a98d273d90965b7691e97520e12f6f32df7555ccf08ea60e3eed1b24966bae6f",
+      "sha256": "a98d273d90965b7691e97520e12f6f32df7555ccf08ea60e3eed1b24966bae6f",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "lib/utils.ts",
+      "path": "packages/webviews/src/ui/beautiful/lib/utils.ts",
+      "upstreamSha256": "b5a457e52f20e9f91cfd606e21e69168d5744e15c9223f7aebf08fbbb204b46d",
+      "sha256": "b5a457e52f20e9f91cfd606e21e69168d5744e15c9223f7aebf08fbbb204b46d",
+      "adaptation": "unchanged"
+    },
+    {
+      "upstreamPath": "lib/meta.ts",
+      "path": "packages/webviews/src/ui/beautiful/lib/meta.ts",
+      "upstreamSha256": "e8ad160e1be7611247d820524c52a304c665f13a4c5bd91b1c039e3257acfbdb",
+      "sha256": "e8ad160e1be7611247d820524c52a304c665f13a4c5bd91b1c039e3257acfbdb",
+      "adaptation": "unchanged"
+    },
+    {
+      "upstreamPath": "app/globals.css",
+      "path": "packages/webviews/src/ui/beautiful/foundation.css",
+      "upstreamSha256": "c16c15f45ad5661f1fdaf54e8645e239b189ee2f86b98501edde6f33082c4ef6",
+      "sha256": "59c88b63372d4933ce1a7cb114e186c66feb0a570cd1803a5f470c2444e9090e",
+      "adaptation": "relative imports; isolated animation names/portal root; explicit Tailwind sources where applicable"
+    },
+    {
+      "upstreamPath": "LICENSE",
+      "path": "packages/webviews/src/ui/beautiful/LICENSE",
+      "upstreamSha256": "dcd98784bcd83e727fad4612bfdd20d1363860149e2ca6829f546273b2f8d063",
+      "sha256": "dcd98784bcd83e727fad4612bfdd20d1363860149e2ca6829f546273b2f8d063",
+      "adaptation": "unchanged"
+    },
+    {
+      "upstreamPath": "public/agent-desktop.webp",
+      "path": "packages/webviews/src/ui/beautiful/agent-desktop.webp",
+      "sha256": "e7e5502ca26b2cd62b88adeeb8b7a6a688a827104d3fde51a8a3c6e896a53255",
+      "adaptation": "unchanged local fixture image",
+      "upstreamSha256": "e7e5502ca26b2cd62b88adeeb8b7a6a688a827104d3fde51a8a3c6e896a53255"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "origin": "https://github.com/arduino/arduino-ide.git",
+  "tag": "2.3.10",
+  "commit": "d969729ca172b807a12fa18797ac04c58244bec9",
+  "buildNode": "18.17.1",
+  "yarn": "1.22.22",
+  "go": "1.21.13",
+  "theia": "1.57.0",
+  "electron": "30.1.2",
+  "electronNode": "20.14.0",
+  "react": "18.3.1",
+  "arduinoCli": "1.5.1",
+  "license": "AGPL-3.0-or-later"
+}

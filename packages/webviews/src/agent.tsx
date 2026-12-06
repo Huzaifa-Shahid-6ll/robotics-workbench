@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { ApprovalRequest, ContextViewItem, OperationStatus, ProviderId, ViewAction, WorkbenchViewRequest, WorkbenchViewState } from '@robotics-workbench/contracts';
 import './workbench.css';
 import './agent.css';
+import { EvidenceCards, ObservedTools, RetainedLoading } from './ui/beautiful/live';
 
 import { isWorkbenchViewResponse } from './protocol';
 export { isWorkbenchViewResponse } from './protocol';
@@ -25,7 +26,7 @@ function Status({ value }: { value: OperationStatus }) {
 function ContextItem({ item, send }: { item: ContextViewItem; send: SendViewIntent }) {
   const pinned = item.facets.includes('pinned');
   return <article className="context-item"><div className="row"><button className="link-button grow" onClick={() => send('openEvidence', { id: item.id })}>{item.title}</button><button aria-pressed={pinned} disabled={!uuid.test(item.id)} title={uuid.test(item.id) ? 'Include this evidence in later context preparation' : 'This context summary has no durable evidence ID and cannot be pinned'} onClick={() => send('pin', { id: item.id, pinned: !pinned })}>{pinned ? 'Unpin' : 'Pin'}</button></div>
-    <p className="meta">Revision {item.revision} · {item.location}</p><p>{item.summary}</p><p className="meta">{item.reason}</p>
+    <p className="meta">Revision {item.revision} · {item.location}</p><EvidenceCards title={item.title} body={item.summary} source={item.location} /><p className="meta">{item.reason}</p>
     <div className="chips">{item.facets.map(facet => <span className="chip" key={facet}>{facet.replaceAll('-', ' ')}</span>)}</div>
     <details><summary>Source details</summary><p className="break">{item.sourceUri}</p><p className="break mono">{item.sha256 ?? 'Digest unavailable'}</p></details>
   </article>;
@@ -69,7 +70,7 @@ export function AgentApp({ state, send, draft, onDraft, initialTab = 'conversati
     <header className="project-header"><div><h1>Agent</h1><p className="meta">{state.project ? `${state.project.name} · revision ${state.project.projectRevision}` : 'Open a robotics project'}</p></div><button onClick={() => send('refresh')} disabled={state.loading}>Refresh</button></header>
     {!state.trusted && <p className="notice" role="note">Restricted Mode: trust this workspace before starting an agent or executing tools.</p>}
     {state.error && <div className="error" role="alert"><strong>Action failed</strong><p>{state.error}</p><button onClick={() => send('refresh')}>Refresh view</button></div>}
-    {state.loading && <p className="meta" role="status">Refreshing retained state…</p>}
+    {state.loading && <RetainedLoading label="Refreshing retained state…" />}
     <div className="task-header"><label>Task<select value={task?.taskId ?? ''} onChange={event => event.target.value && send('selectTask', { taskId: event.target.value })}><option value="" disabled>Select a retained task</option>{state.tasks.map(item => <option value={item.taskId} key={item.taskId}>{item.summary} · {statusLabel(item.status)}</option>)}</select></label>
       {task && <><div className="row"><div role="status" className="task-status"><span className="sr-only">Agent task: </span><Status value={task.status} /></div><p className="meta break">{task.providerId} · {task.modelId}</p></div>
         {task.problem && <p className="error-text">{task.problem}</p>}
@@ -85,7 +86,7 @@ export function AgentApp({ state, send, draft, onDraft, initialTab = 'conversati
       {tab === 'conversation' && <section aria-label="Conversation"><h2 className="sr-only">Conversation</h2>
         {!task?.messages.length && <div className="empty"><h2>Work from identified project facts</h2><p>Describe a task below. Review context and source changes here; compile and upload retain their own receipts.</p></div>}
         {task?.messages.map(message => <article className={`message message-${message.role}`} key={message.messageId}><h3>{message.role === 'user' ? 'You' : 'Agent'}</h3><pre>{message.text || (message.complete ? 'No text returned.' : 'Waiting for text…')}</pre>{!message.complete && <p className="meta">Response in progress</p>}{message.artifactRef && <p className="meta">Full response artifact: <span className="mono">{message.artifactRef}</span></p>}</article>)}
-        {!!task?.activities.length && <details><summary>Observable tool activity ({task.activities.length})</summary>{task.activities.map(item => <details className="activity" key={item.id}><summary>{item.title}</summary><pre>{item.summary}</pre></details>)}</details>}
+        {!!task?.activities.length && <details><summary>Observable tool activity ({task.activities.length})</summary><ObservedTools activities={task.activities} /></details>}
         {task?.pendingApprovals.map(item => <Approval key={item.approvalId} item={item} state={state} send={send} />)}
       </section>}
       {tab === 'context' && <section aria-label="Context inspector"><h2>Context inspector</h2><p className="meta">Supplied and observed retrieval describe visible application activity. Provider-managed internal context may be unobservable.</p>

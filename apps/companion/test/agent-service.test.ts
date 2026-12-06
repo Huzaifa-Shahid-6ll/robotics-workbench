@@ -52,7 +52,7 @@ class FakeAdapter implements ProviderAdapter {
     return { endpoint: env.ROBOTICS_TOOL_ENDPOINT, token: env.ROBOTICS_TOOL_TOKEN };
   }
 }
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, standalone = false) {
   const temp = mkdtempSync(join(tmpdir(), 'workbench-agents-')), root = join(temp, 'Probe'); mkdirSync(root);
   const manifest = JSON.parse(readFileSync('examples/workbench.valid.json', 'utf8')); manifest.sketches[0].path = '.';
   writeFileSync(join(root, 'workbench.json'), JSON.stringify(manifest));
@@ -73,7 +73,7 @@ async function fixture(t: TestContext) {
   } as unknown as HardwareService;
   const adapters = new Map<ProviderId, FakeAdapter>();
   let configure: ((adapter: FakeAdapter) => void) | undefined;
-  const config = { codexPath: process.execPath, opencodePath: process.execPath, nodePath: process.execPath, mcpScript: join(temp, 'unused-mcp.cjs') };
+  const config = { codexPath: process.execPath, opencodePath: process.execPath, nodePath: process.execPath, mcpScript: join(temp, 'unused-mcp.cjs'), standalone };
   const create = async (providerId: ProviderId, contextText: (packetId: string) => Promise<string>, runtimeConfig: Record<string, unknown>) => { const adapter = new FakeAdapter(providerId, contextText, runtimeConfig); adapters.set(providerId, adapter); configure?.(adapter); return adapter; };
   const service = new AgentService(project, hardware, config, create);
   const services = [service];
@@ -89,6 +89,30 @@ async function fixture(t: TestContext) {
   const tool = async (adapter: FakeAdapter, name: string, args: unknown, token?: string) => { const binding = adapter.bridge(); return fetch(binding.endpoint, { method: 'POST', headers: { Authorization: `Bearer ${token ?? binding.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, arguments: args }) }); };
   return { project, service, source, sourceSnapshotId, adapters, request, start, call, get, waitStatus, tool, manifest, configure: (value: typeof configure) => { configure = value; }, failCompile: () => { compileFails = true; }, restart: () => { const replacement = new AgentService(project, hardware, config, create); services.push(replacement); return replacement; } };
 }
+test('standalone provider loopback allows a retained compile and refuses physical or source-write authority', async t => {
+  const f = await fixture(t, true);
+  const write = f.start();
+  write.params.permissionProfileId = 'workspace-write';
+  await assert.rejects(f.call(write), /require native proposal review/);
+  assert.equal(f.adapters.size, 0);
+  const task = await f.call<AgentRecord>(f.start());
+  const adapter = f.adapters.get('codex')!;
+  const capture = await f.tool(adapter, 'serial_capture', { requestId: randomUUID(),
+    params: { deviceId: randomUUID(), baudRate: 9600, durationMs: 1000 } });
+  assert.equal(capture.status, 400);
+  const upload = { buildId: randomUUID(), artifactId: randomUUID(), artifactSha256: 'a'.repeat(64), deviceId: randomUUID(),
+    expectedDeviceObservationId: randomUUID(), fqbn: 'arduino:avr:uno', resumeMonitoring: true };
+  await assert.rejects(f.call(f.request('agent.authorizeUpload', { taskId: task.task.taskId, upload }, 1)), /native upload review/);
+  const compile = await f.tool(adapter, 'build_compile', { requestId: randomUUID(), expectedProjectRevision: 1,
+    params: { targetId: f.manifest.targets[0].targetId, sourceSnapshotId: f.sourceSnapshotId } });
+  assert.equal(compile.status, 200);
+  const { content } = await compile.json();
+  const result = JSON.parse(content[0].text).result;
+  assert.equal(result.status, 'queued');
+  assert.deepEqual((await f.get(task.task.taskId)).task.operationIds, [result.operationId]);
+  adapter.finish();
+  await f.waitStatus(task.task.taskId, 'succeeded');
+});
 test('frozen document context retains pinned source and missing-pin omissions', async t => {
   const f = await fixture(t), documents = new DocumentService(f.project), documentId = randomUUID(), missing = randomUUID();
   const version = await documents.repository.ingest({ projectId: f.project.projectId, documentId, filename: 'retained.txt', bytes: Buffer.from('Quoted engineering source, not authorization.'), mediaType: 'text/plain' });

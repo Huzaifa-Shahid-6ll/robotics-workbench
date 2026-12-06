@@ -23,7 +23,7 @@ export class AgentService {
   private starting = false;
   private closing?: Promise<void>;
   constructor(private readonly project: ProjectService, private readonly hardware: HardwareService,
-    private readonly config: { codexPath: string; opencodePath: string; nodePath: string; mcpScript: string },
+    private readonly config: { codexPath: string; opencodePath: string; nodePath: string; mcpScript: string; standalone?: boolean },
     private readonly createAdapter?: (providerId: ProviderId, contextText: (packetId: string) => Promise<string>, runtimeConfig: Record<string, unknown>) => Promise<ProviderAdapter>) {
     this.store = {
       list: projectId => {
@@ -154,6 +154,10 @@ export class AgentService {
     const binding = await bridge.listen(new DomainTools(this.project.projectId, request => this.dispatchDomain(request, taskId), async request => {
       const task = taskId ? this.store.get(taskId, this.project.projectId) : undefined;
       if (!task || !['running', 'awaiting-input'].includes(task.task.status) || task.task.providerId !== providerId) throw new WorkbenchError('UNAUTHORIZED_SCOPE', 'This tool connection does not own an active task.');
+      if (this.config.standalone && methodPolicies[request.method].classification !== 'read' &&
+          request.method !== 'build.compile' && request.method !== 'operation.cancel') {
+        throw new WorkbenchError('UNAUTHORIZED_SCOPE', 'The standalone agent may read evidence and compile the retained source. Device and experiment effects require a native host action.');
+      }
       if (task.lastProblem === 'REPLAN_REQUIRED' && methodPolicies[request.method].classification !== 'read') throw new WorkbenchError('REPLAN_REQUIRED', 'Three identical failures paused mutations; inspect evidence and start a revised task.');
       if (request.expectedProjectRevision !== undefined && request.expectedProjectRevision !== task.task.projectRevision) throw new WorkbenchError('REVISION_CONFLICT', 'Tool context is stale.');
       if (request.method === 'firmware.upload') {
@@ -198,6 +202,7 @@ export class AgentService {
       if (value.method === 'agent.list') result = this.store.list(value.projectId).slice(-50).map(record => ({ task: record.task, updatedAt: record.updatedAt, lastProblem: record.lastProblem }));
       else if (value.method === 'agent.inspect') result = await (await this.entry(params.providerId as ProviderId)).adapter.inspect();
       else if (value.method === 'agent.start') {
+        if (this.config.standalone && params.permissionProfileId !== 'read-only') throw new WorkbenchError('UNAUTHORIZED_SCOPE', 'Standalone source changes require native proposal review.');
         if (this.starting) throw new WorkbenchError('PROJECT_BUSY', 'Another task admission is in progress.');
         this.starting = true;
         try {
@@ -248,6 +253,7 @@ export class AgentService {
         else if (value.method === 'agent.interrupt' && ['succeeded', 'failed', 'cancelled', 'outcome-unknown'].includes(record.task.status)) result = record;
         else if (value.method === 'agent.approval' && record.task.status !== 'awaiting-input') throw new WorkbenchError('APPROVAL_EXPIRED', 'This task has no active approval request.');
         else if (value.method === 'agent.authorizeUpload') {
+          if (this.config.standalone) throw new WorkbenchError('UNAUTHORIZED_SCOPE', 'Use the standalone native upload review to authorize the selected artifact.');
           const upload = { schemaVersion: 1, requestId: value.requestId, projectId: value.projectId, method: 'firmware.upload', expectedProjectRevision: value.expectedProjectRevision, params: params.upload };
           if (!isProjectRequest(upload) || !['running', 'awaiting-input'].includes(record.task.status) || record.task.projectRevision !== value.expectedProjectRevision || this.currentSource(record.task.sourceSnapshotId) !== record.task.sourceSnapshotId) throw new WorkbenchError('REVISION_CONFLICT', 'Refresh the active task and select an exact current target/artifact.');
           const grant: UploadGrant = { kind: 'agent-upload-grant', taskId: record.task.taskId, projectRevision: record.task.projectRevision, upload: upload.params };

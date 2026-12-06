@@ -1,0 +1,45 @@
+/* Adapted from Arc's MIT button/input/badge/tabs recipes. See THIRD-PARTY-NOTICES.md. */
+button {
+  position: relative;
+  font-weight: 500;
+  line-height: 1.45;
+  touch-action: manipulation;
+  transition: border-color 120ms ease;
+}
+button:active:not(:disabled, [aria-disabled="true"]) { border-color: var(--workbench-focus); }
+button[aria-busy="true"] { cursor: progress; }
+button:disabled, button[aria-disabled="true"] { cursor: not-allowed; }
+input, select, textarea { transition: border-color 120ms ease; accent-color: var(--workbench-focus); }
+input::placeholder, textarea::placeholder { color: var(--workbench-muted); opacity: 1; }
+input:not([type=checkbox], [type=radio]), select, textarea { border-color: var(--workbench-border-strong); }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--workbench-error); }
+input[readonly], textarea[readonly] { border-style: dashed; }
+input[type=checkbox], input[type=radio] { width: 16px; min-width: 16px; min-height: 24px; margin: 0; }
+.chip, .status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--workbench-space);
+  width: fit-content;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 1px solid var(--workbench-divider);
+  border-radius: var(--workbench-radius);
+  background: var(--workbench-raised);
+  font-size: max(12px, 0.95em);
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.tabs { gap: var(--workbench-gap); background: var(--workbench-raised); }
+.tabs button { color: var(--workbench-muted); }
+.tabs button[aria-current], .tabs button[aria-selected="true"] { color: var(--workbench-text); }
+.tabs button:hover:not(:disabled) { color: var(--workbench-text); }
+.empty { justify-items: start; border: 1px dashed var(--workbench-border-strong); border-radius: var(--workbench-content-radius); padding: 24px 16px; }
+.empty h2 { text-wrap: balance; }
+.empty p { max-width: 60ch; color: var(--workbench-muted); }
+@media (hover: hover) {
+  input:hover:not(:disabled, [readonly], [aria-invalid="true"]),
+  select:hover:not(:disabled, [aria-invalid="true"]),
+  textarea:hover:not(:disabled, [readonly], [aria-invalid="true"]) { border-color: var(--workbench-text); }
+}

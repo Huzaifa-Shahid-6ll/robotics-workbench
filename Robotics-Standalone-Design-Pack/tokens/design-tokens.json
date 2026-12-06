@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "status": "approved starting design; selected solid-color contrast pairs checked; rendered validation pending",
+  "themes": {
+    "dark": {
+      "background.app": "#111418",
+      "surface.main": "#181D23",
+      "surface.elevated": "#212831",
+      "surface.hover": "#29333E",
+      "border.subtle": "#303B47",
+      "border.strong": "#647487",
+      "text.primary": "#E8EDF3",
+      "text.secondary": "#A9B5C4",
+      "interaction.accent": "#5BD6C5",
+      "interaction.selected": "#173D3B",
+      "focus.ring": "#8CB4FF",
+      "status.success": "#74D6A0",
+      "status.warning": "#F3C66A",
+      "status.error": "#FF929B",
+      "text.onAccent": "#111418",
+      "syntax.keyword": "#C3A2F2"
+    },
+    "light": {
+      "background.app": "#F3F5F7",
+      "surface.main": "#FFFFFF",
+      "surface.elevated": "#FFFFFF",
+      "surface.hover": "#E9EEF3",
+      "border.subtle": "#DCE2E8",
+      "border.strong": "#7B8998",
+      "text.primary": "#18212B",
+      "text.secondary": "#526174",
+      "interaction.accent": "#087C70",
+      "interaction.selected": "#DDF3EF",
+      "focus.ring": "#245BCC",
+      "status.success": "#167443",
+      "status.warning": "#875900",
+      "status.error": "#B42335",
+      "text.onAccent": "#FFFFFF",
+      "syntax.keyword": "#7040A0"
+    }
+  },
+  "spacingPx": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32
+  ],
+  "radiusPx": {
+    "control": 6,
+    "panel": 8,
+    "dialog": 12
+  },
+  "heightPx": {
+    "control": 32,
+    "comfortableControl": 36,
+    "tableRow": 36,
+    "compactTableRow": 30
+  },
+  "font": {
+    "ui": "IBM Plex Sans",
+    "technical": "IBM Plex Mono",
+    "fallbackUi": "Segoe UI, system-ui, sans-serif",
+    "fallbackTechnical": "Consolas, monospace",
+    "bodyPx": 14,
+    "secondaryPx": [
+      12,
+      13
+    ],
+    "workspaceHeadingPx": [
+      18,
+      20
+    ],
+    "editorDefaultPx": 14,
+    "primaryTextMinimumPx": 14
+  },
+  "motionMs": {
+    "fast": 100,
+    "standard": 160,
+    "spatial": 220,
+    "reducedSpatial": 0
+  },
+  "notes": [
+    "Host roles require adapter to pinned Theia version.",
+    "Accent foreground must be contrast-tested; white is not universally suitable.",
+    "Chart, electrical-net, syntax and diff tokens are separate namespaces."
+  ]
+}

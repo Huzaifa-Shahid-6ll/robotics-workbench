@@ -1,0 +1,275 @@
+--- a/arduino-ide-extension/src/node/arduino-ide-backend-module.ts
++++ b/arduino-ide-extension/src/node/arduino-ide-backend-module.ts
+@@ -20,6 +20,7 @@
+ import { LibraryServiceImpl } from './library-service-impl';
+ import { BoardsServiceImpl } from './boards-service-impl';
+ import { CoreServiceImpl } from './core-service-impl';
++import { RoboticsHardware } from './robotics-hardware';
+ import { CoreService, CoreServicePath } from '../common/protocol/core-service';
+ import { ConnectionContainerModule } from '@theia/core/lib/node/messaging/connection-container-module';
+ import { CoreClientProvider } from './core-client-provider';
+@@ -227,7 +228,8 @@
+   // Core service -> `verify` and `upload`. Singleton per BE, each FE connection gets its proxy.
+   bind(ConnectionContainerModule).toConstantValue(
+     ConnectionContainerModule.create(({ bind, bindBackendService }) => {
+-      bind(CoreServiceImpl).toSelf().inSingletonScope();
++      bind(RoboticsHardware).toSelf().inSingletonScope();
++      bind(CoreServiceImpl).toSelf().inSingletonScope();
+       bind(CoreService).toService(CoreServiceImpl);
+       bindBackendService(CoreServicePath, CoreService);
+     })
+--- a/arduino-ide-extension/src/common/protocol/core-service.ts
++++ b/arduino-ide-extension/src/common/protocol/core-service.ts
+@@ -165,6 +165,16 @@
+   );
+ }
+ 
++export interface RoboticsUploadConfirmation {
++  readonly token: string;
++  readonly buildId: string;
++  readonly artifactSha256: string;
++  readonly fqbn: string;
++  readonly port: string;
++  readonly deviceId: string;
++  readonly observationId: string;
++}
++
+ export const CoreServicePath = '/services/core-service';
+ export const CoreService = Symbol('CoreService');
+ export interface CoreService {
+@@ -172,6 +181,7 @@
+     options: CoreService.Options.Compile,
+     cancellationToken?: CancellationToken
+   ): Promise<CompileSummary | undefined>;
++  prepareRoboticsUpload?(options: CoreService.Options.Upload): Promise<RoboticsUploadConfirmation | undefined>;
+   upload(
+     options: CoreService.Options.Upload,
+     cancellationToken?: CancellationToken
+@@ -241,6 +251,8 @@
+     export interface Upload extends Base, SketchBased, BoardBased {
+       readonly userFields: BoardUserField[];
+       readonly usingProgrammer?: boolean;
++      readonly roboticsDirtySources?: boolean;
++      readonly roboticsConfirmation?: RoboticsUploadConfirmation;
+     }
+     export interface Bootloader extends Base, BoardBased {}
+   }
+--- a/arduino-ide-extension/src/node/core-service-impl.ts
++++ b/arduino-ide-extension/src/node/core-service-impl.ts
+@@ -53,6 +53,7 @@
+ import { ExecuteWithProgress, ProgressResponse } from './grpc-progressible';
+ import { MonitorManager } from './monitor-manager';
+ import { ServiceError } from './service-error';
++import { RoboticsHardware } from './robotics-hardware';
+ import { AutoFlushingBuffer } from './utils/buffers';
+ 
+ namespace Uploadable {
+@@ -66,6 +67,8 @@
+ export class CoreServiceImpl extends CoreClientAware implements CoreService {
+   @inject(ResponseService)
+   private readonly responseService: ResponseService;
++  @inject(RoboticsHardware)
++  private readonly roboticsHardware: RoboticsHardware;
+   @inject(MonitorManager)
+   private readonly monitorManager: MonitorManager;
+   @inject(BoardDiscovery)
+@@ -75,6 +78,7 @@
+     options: CoreService.Options.Compile,
+     cancellationToken?: CancellationToken
+   ): Promise<CompileSummary | undefined> {
++    if (this.roboticsHardware.backend.managedHardware) return this.roboticsHardware.compile(options, cancellationToken);
+     const coreClient = await this.coreClient;
+     const { client, instance } = coreClient;
+     const request = this.compileRequest(options, instance);
+@@ -214,10 +218,15 @@
+     return request;
+   }
+ 
++  async prepareRoboticsUpload(options: CoreService.Options.Upload) {
++    if (this.roboticsHardware.backend.managedHardware) return this.roboticsHardware.prepareUpload(options);
++  }
++
+   upload(
+     options: CoreService.Options.Upload,
+     cancellationToken?: CancellationToken
+   ): Promise<ApiUploadResponse> {
++    if (this.roboticsHardware.backend.managedHardware) return this.roboticsHardware.upload(options, cancellationToken);
+     const { usingProgrammer } = options;
+     return this.doUpload(
+       options,
+@@ -395,6 +404,7 @@
+     options: CoreService.Options.Bootloader,
+     cancellationToken?: CancellationToken
+   ): Promise<void> {
++    if (this.roboticsHardware.backend.managedHardware) throw new Error('Burn Bootloader requires an unbound Arduino window and a separately authorized target.');
+     const coreClient = await this.coreClient;
+     const { client, instance } = coreClient;
+     const progressHandler = this.createProgressHandler(options);
+--- a/arduino-ide-extension/src/browser/contributions/upload-sketch.ts
++++ b/arduino-ide-extension/src/browser/contributions/upload-sketch.ts
+@@ -141,8 +141,23 @@
+         progressText: nls.localize('arduino/sketch/uploading', 'Uploading...'),
+         task: async (progressId, coreService, token) => {
+           try {
++            const roboticsDirtySources = Object.keys(verifyOptions.sourceOverride).length > 0;
++            const confirmation = await coreService.prepareRoboticsUpload?.({
++              ...uploadOptions, roboticsDirtySources,
++            });
++            if (confirmation) {
++              const action = 'Upload exact artifact';
++              const accepted = await this.messageService.warn(
++                'Replace firmware on ' + confirmation.fqbn + ' at ' + confirmation.port +
++                  '? Artifact SHA-256 ' + confirmation.artifactSha256,
++                action
++              );
++              if (accepted !== action || token?.isCancellationRequested) return undefined;
++            }
+             return await coreService.upload(
+-              { ...uploadOptions, progressId },
++              { ...uploadOptions, progressId,
++                ...(confirmation ? { roboticsConfirmation: confirmation, roboticsDirtySources: Object.keys(await this.sourceOverride()).length > 0 } : {}),
++              },
+               token
+             );
+           } catch (err) {
+--- a/arduino-ide-extension/src/node/monitor-service.ts
++++ b/arduino-ide-extension/src/node/monitor-service.ts
+@@ -37,6 +37,8 @@
+ } from '@theia/core/lib/common/promise-util';
+ import { MonitorServiceFactoryOptions } from './monitor-service-factory';
+ import { ServiceError } from './service-error';
++import { RoboticsBackend } from './robotics-backend';
++import { RoboticsSerialStream } from './robotics-serial';
+ import {
+   MonitorPortConfiguration,
+   MonitorPortSetting,
+@@ -62,6 +64,9 @@
+   @inject(ILogger)
+   @named(MonitorServiceName)
+   private readonly logger: ILogger;
++
++  @inject(RoboticsBackend)
++  private readonly roboticsBackend: RoboticsBackend;
+ 
+   @inject(MonitorSettingsProvider)
+   private readonly monitorSettingsProvider: MonitorSettingsProvider;
+@@ -303,6 +308,14 @@
+   async createDuplex(): Promise<
+     ClientDuplexStream<MonitorRequest, MonitorResponse>
+   > {
++    if (this.roboticsBackend.managedHardware) {
++      const stream = new RoboticsSerialStream(this.roboticsBackend, (state) => {
++        const connectionStatus = state === 'monitoring' ? 'connected'
++          : ['releasing-monitor', 'uploading', 'reconnecting'].includes(state) ? 'connecting' : 'not-connected';
++        this.updateClientsSettings({ monitorUISettings: { connectionStatus } });
++      });
++      return stream as unknown as ClientDuplexStream<MonitorRequest, MonitorResponse>;
++    }
+     const coreClient = await this.coreClient;
+     return coreClient.client.monitor();
+   }
+@@ -347,7 +360,7 @@
+     }
+   }
+ 
+-  pollWriteToStream(request: MonitorPortOpenRequest): Promise<void> {
++  async pollWriteToStream(request: MonitorPortOpenRequest): Promise<void> {
+     const createWriteToStreamExecutor =
+       (duplex: ClientDuplexStream<MonitorRequest, MonitorResponse>) =>
+       (resolve: () => void, reject: (reason?: unknown) => void) => {
+@@ -386,6 +399,18 @@
+         duplex.write(new MonitorRequest().setOpenRequest(request));
+       };
+ 
++    if (this.roboticsBackend.managedHardware) {
++      const duplex = await this.createDuplex();
++      try {
++        await new Promise<void>(createWriteToStreamExecutor(duplex));
++        this.duplex = duplex;
++      } catch (error) {
++        duplex.destroy();
++        throw error;
++      }
++      return;
++    }
++
+     return Promise.race([
+       retry(
+         async () => {
+@@ -472,12 +497,13 @@
+   async send(message: string): Promise<void> {
+     if (!this.duplex) {
+       throw createNotConnectedError(this.port);
+     }
++    if (this.duplex instanceof RoboticsSerialStream) return this.duplex.sendUser(message);
+     const req = new MonitorRequest();
+     req.setTxData(new TextEncoder().encode(message));
+     return new Promise<void>((resolve, reject) => {
+       if (this.duplex) {
+-        this.duplex?.write(req, resolve);
++        this.duplex.write(req, (error?: Error | null) => error ? reject(error) : resolve());
+         return;
+       }
+       this.stop().then(() => reject(createNotConnectedError(this.port)));
+@@ -726,7 +751,7 @@
+ 
+           switch (message.command) {
+             case Monitor.ClientCommand.SEND_MESSAGE:
+-              this.send(message.data as string);
++              void this.send(message.data as string).catch(error => this.logger.error(error));
+               break;
+             case Monitor.ClientCommand.CHANGE_SETTINGS:
+               this.changeSettings(message.data as MonitorSettings);
+--- a/arduino-ide-extension/src/node/arduino-firmware-uploader-impl.ts
++++ b/arduino-ide-extension/src/node/arduino-firmware-uploader-impl.ts
+@@ -9,6 +9,7 @@
+ import { spawnCommand } from './exec-util';
+ import { MonitorManager } from './monitor-manager';
+ import { arduinoFirmwareUploaderPath } from './resources';
++import { RoboticsBackend } from './robotics-backend';
+ 
+ @injectable()
+ export class ArduinoFirmwareUploaderImpl implements ArduinoFirmwareUploader {
+@@ -17,8 +18,11 @@
+   private readonly logger: ILogger;
+   @inject(MonitorManager)
+   private readonly monitorManager: MonitorManager;
++  @inject(RoboticsBackend)
++  private readonly roboticsBackend: RoboticsBackend;
+ 
+   async uploadCertificates(params: UploadCertificateParams): Promise<string> {
++    if (this.roboticsBackend.managedHardware) throw new Error('Certificate flashing requires an unbound Arduino window and a separately authorized target.');
+     const { fqbn, address, urls } = params;
+     return await this.runCommand([
+       'certificates',
+@@ -58,6 +62,7 @@
+   }
+ 
+   async flash(firmware: FirmwareInfo, port: Port): Promise<string> {
++    if (this.roboticsBackend.managedHardware) throw new Error('Firmware flashing requires an unbound Arduino window and a separately authorized target.');
+     const board = {
+       name: firmware.board_name,
+       fqbn: firmware.board_fqbn,
+--- a/arduino-ide-extension/src/node/boards-service-impl.ts
++++ b/arduino-ide-extension/src/node/boards-service-impl.ts
+@@ -50,6 +50,8 @@
+ import { ExecuteWithProgress } from './grpc-progressible';
+ import { ServiceError } from './service-error';
+ 
++import { RoboticsBackend } from './robotics-backend';
++
+ @injectable()
+ export class BoardsServiceImpl
+   extends CoreClientAware
+@@ -174,7 +176,11 @@
+     };
+   }
+ 
++  @inject(RoboticsBackend)
++  private readonly roboticsBackend: RoboticsBackend;
++
+   async checkDebugEnabled(params: CheckDebugEnabledParams): Promise<string> {
++    if (this.roboticsBackend.managedHardware) throw new Error('Native debugging requires an unbound Arduino window and a separately authorized probe.');
+     const { fqbn, programmer } = params;
+     const { client, instance } = await this.coreClient;
+     const req = new IsDebugSupportedRequest()

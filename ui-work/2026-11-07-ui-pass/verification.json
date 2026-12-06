@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "67f4a892e5601aabf66d2871e55cb013b8cd48eb",
+  "environment": {
+    "os": "Windows 10 Education 10.0.19045 x64",
+    "node": "24.18.0",
+    "vscode": "1.144.0",
+    "edge": "156.0.4314.58",
+    "logicalProcessors": 6,
+    "physicalMemoryBytes": 17041838080
+  },
+  "checks": [
+    {
+      "id": "baseline-software",
+      "command": "npm test",
+      "result": "failed",
+      "scope": "Baseline checkout. 432 of 433 tests passed. The real Windows companion-client handshake test reported an IPC disconnect."
+    },
+    {
+      "id": "baseline-host",
+      "command": "node scripts/test-host.mjs",
+      "result": "passed",
+      "scope": "Baseline trusted and restricted development hosts. The runner observed companion exit."
+    },
+    {
+      "id": "agent-browser",
+      "command": "node scripts/ui/agent-qa.mjs",
+      "result": "passed",
+      "scope": "Synthetic webview harness. Draft acknowledgment, focus and subview recovery, reduced motion, contrast and reflow.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/agent/result.json"
+      ]
+    },
+    {
+      "id": "wiring-browser",
+      "command": "node scripts/ui/wiring-qa.mjs",
+      "result": "passed",
+      "scope": "Synthetic webview harness. Filter feedback, keyboard table scrolling and equivalent one-component connection editing.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/wiring/result.json"
+      ]
+    },
+    {
+      "id": "documents-browser",
+      "command": "node scripts/ui/documents-qa.mjs",
+      "result": "passed",
+      "scope": "Synthetic webview harness. Exact original and citation identity, page input validation and focus.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/documents/result.json"
+      ]
+    },
+    {
+      "id": "telemetry-browser",
+      "command": "node scripts/ui/telemetry-qa.mjs",
+      "result": "passed",
+      "scope": "Synthetic webview harness. Stable series isolation, mixed clocks, exact tables, pause/finalize focus and bounded keyboard raw preview.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/telemetry/result.json"
+      ]
+    },
+    {
+      "id": "engineering-browser",
+      "command": "node scripts/ui/engineering-qa.mjs",
+      "result": "passed",
+      "scope": "Synthetic webview harness. Broken preview fallback, retained CAD output digest and KiCad verdict separate from process status.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/engineering/result.json"
+      ]
+    },
+    {
+      "id": "typescript-and-contracts",
+      "command": "npm run check",
+      "result": "passed",
+      "scope": "Earlier integrated check exited zero. TypeScript, 13 validator/boundary tests and requirement coverage passed. Later edits included telemetry labeling and test updates.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/check-earlier-summary.txt"
+      ]
+    },
+    {
+      "id": "final-static-rerun",
+      "command": "npm run check",
+      "result": "blocked",
+      "scope": "The final repeat stalled in tsc --noEmit and was stopped after more than three minutes with no result. The full software suite, browser suites and isolated packaged host all finished.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/npm-check.log"
+      ]
+    },
+    {
+      "id": "software",
+      "command": "npm test; after repairing the stale document assertion, rebuild affected test bundles and run node scripts/test.mjs",
+      "result": "passed",
+      "scope": "After repairing a stale document wording assertion, all 433 tests and both controller audits passed. The first integrated full run reported 432 passed and one assertion failure; its log remains available.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/software-final.log",
+        "artifacts/ui-pass/integrated/targeted-final.log",
+        "artifacts/ui-pass/integrated/software-rerun.log"
+      ]
+    },
+    {
+      "id": "package",
+      "command": "node scripts/package.mjs",
+      "result": "passed",
+      "scope": "Standard packaging and allowlist inspection passed, 295 files. Package remains local.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/package.log",
+        "artifacts/ui-pass/integrated/robotics-workbench-0.1.0.vsix.sha256"
+      ],
+      "sha256": "3ee722655def6508c21f3fa53390a80c14776d466ef73f057f6d543e1860fabf"
+    },
+    {
+      "id": "packaged-host",
+      "command": "npm run test:packaged; after initial exit without a report, rebuild host test bundle and run node scripts/test-host.mjs --packaged",
+      "result": "passed",
+      "scope": "Trusted and restricted isolated installed VS Code hosts passed on retry. Trusted host opened the exact current/retained native conflict diff and preserved both versions. Installer and independent hashes confirmed ten installed webview files match the production build.",
+      "evidence": [
+        "artifacts/ui-pass/integrated/packaged-host-attempt-1.log",
+        "artifacts/ui-pass/integrated/packaged-host.log",
+        "artifacts/ui-pass/integrated/packaged-trusted.json",
+        "artifacts/ui-pass/integrated/packaged-restricted.json",
+        "artifacts/ui-pass/integrated/installed-bundles.json"
+      ]
+    },
+    {
+      "id": "native-visual",
+      "command": "Manual native UI check at 1366×768, narrow pane width and 200% zoom",
+      "result": "not-run",
+      "scope": "Current candidate native screenshots and full manual keyboard journey remain open."
+    },
+    {
+      "id": "windows-screen-reader",
+      "command": "Manual Windows screen-reader check",
+      "result": "blocked",
+      "scope": "The release record retains the user's decision to stop Narrator participation.",
+      "evidence": [
+        "verification/task-12.json"
+      ]
+    },
+    {
+      "id": "live-integration",
+      "command": "Current provider, real USB, firmware and physical observation checks",
+      "result": "not-run",
+      "scope": "Current run used synthetic evidence. Hardware and live provider checks remain separate release gates."
+    }
+  ],
+  "workingDiffSha256": "a12c3683bc05edf94a388017fdb826727bae7de2aa4f0c93b631d52597d9d0e6",
+  "workingDiffScope": "Tracked extension, webview and browser QA paths, plus the new shared stylesheet.",
+  "fixtureMeasurements": {
+    "agent": {
+      "workload": "30 warm local context-tab activations; three cached evidence items; expected revision 4",
+      "sampling": "Browser performance.now before click until matching DOM/next rendering frame, excludes automation transport time",
+      "p95FeedbackMs": 14.899999999906868,
+      "p95ContextMs": 30.9000000001397,
+      "budgets": {
+        "feedbackMs": 150,
+        "contextMs": 250
+      },
+      "limitation": "Synthetic browser fixture; native host/provider/IPC latency is separate."
+    },
+    "wiring": {
+      "workload": "100-component design; 30 warm row selections",
+      "sampling": "Browser performance.now before local click until selected row/expected-ID inspector and matching revision render, then a rendering frame",
+      "p95FeedbackMs": 16.800000000046566,
+      "p95SelectionMs": 32.4000000001397,
+      "budgets": {
+        "feedbackMs": 150,
+        "selectionMs": 250
+      },
+      "limitation": "Synthetic in-browser host responses; native IPC and actual provider latency separate."
+    },
+    "telemetry": {
+      "workload": "10,000 generated raw log rows in bounded 20,000-character preview; 30 warm display pause/resume controls",
+      "sampling": "Browser performance.now before local click until matching rendered control label plus rendering frame",
+      "p95FeedbackMs": 32.4000000001397,
+      "budgetMs": 150,
+      "limitation": "Synthetic browser display; capture storage, real serial and 30-minute stability are separate evidence."
+    }
+  }
+}

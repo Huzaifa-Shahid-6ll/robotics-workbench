@@ -128,7 +128,7 @@ try {
   await page.evaluate(state => window.__push(state), initial);
   await page.getByRole('button', { name: 'Components (3)', exact: true }).click();
   record.checks.push('single-part two-pin connection reaches canonical review and one-pin designs explain the disabled action');
-  await page.evaluate(() => { const state = structuredClone(window.__state); state.trusted = false; window.__push(state); }); assert.equal(await page.getByRole('button', { name: 'Add component', exact: true }).isDisabled(), true); await page.getByText(/Restricted Mode:/).waitFor();
+  await page.evaluate(() => { const state = structuredClone(window.__state); state.trusted = false; window.__push(state); }); await page.getByText(/Restricted Mode:/).waitFor(); assert.equal(await page.getByRole('button', { name: 'Add component', exact: true }).isDisabled(), true);
   await page.evaluate(() => { const state = structuredClone(window.__state); state.trusted = true; window.__push(state); }); record.checks.push('restricted workspace disables design mutations and labels trust state');
   await page.getByRole('button', { name: 'Add component', exact: true }).click(); await page.getByLabel('Component label', { exact: true }).fill('Extra unconfirmed module'); await page.getByLabel('Provisional pin IDs, comma separated', { exact: true }).fill('signal, ground');
   const beforeCount = await page.evaluate(() => window.__state.manifest.components.length), beforeProposes = await page.evaluate(() => window.__requests.filter(request => request.type === 'propose').length);

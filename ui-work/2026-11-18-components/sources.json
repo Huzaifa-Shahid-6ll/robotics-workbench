@@ -1,0 +1,208 @@
+{
+  "checkedAt": "2026-11-18T02:32:43.419Z",
+  "sites": [
+    {
+      "domain": "termcn.dev",
+      "url": "https://www.termcn.dev/",
+      "httpStatus": 200,
+      "title": "termcn - Beautiful terminal UIs, made simple"
+    },
+    {
+      "domain": "audiocn.dev",
+      "url": "https://www.audiocn.dev/",
+      "httpStatus": 200,
+      "title": "audiocn — Audio components for React and shadcn/ui"
+    },
+    {
+      "domain": "uiarc.dev",
+      "url": "https://uiarc.dev/",
+      "httpStatus": 200,
+      "title": "Arc UI: the React UI library your AI agents can build with"
+    },
+    {
+      "domain": "beautifului.dev",
+      "url": "https://www.beautifului.dev/",
+      "httpStatus": 200,
+      "title": "Beautiful UI — Crafted primitives for AI-native interfaces"
+    },
+    {
+      "domain": "23rd.dev",
+      "url": "https://www.23rd.dev/",
+      "httpStatus": 200,
+      "title": "23rd: Opinionated UI components for shippers"
+    },
+    {
+      "domain": "bencho.dev",
+      "url": "https://bencho.dev/",
+      "httpStatus": 200,
+      "title": "Bencho — Interactive React UI Components &amp; Micro-interactions"
+    },
+    {
+      "domain": "boardui.com",
+      "url": "https://www.boardui.com/",
+      "httpStatus": 200,
+      "title": "BoardUI - React Design System for Dashboards"
+    },
+    {
+      "domain": "cuedesign.space",
+      "url": "https://www.cuedesign.space/",
+      "httpStatus": 200,
+      "title": "Cue — Premium, high-quality UI components for AI-built apps · web + React Native"
+    },
+    {
+      "domain": "sombra.design",
+      "url": "https://sombra.design/",
+      "httpStatus": 200,
+      "title": "Sombra — Gradient Composer"
+    },
+    {
+      "domain": "feralui.dev",
+      "url": "https://feralui.dev/",
+      "httpStatus": 200,
+      "title": "FeralUI · playful, physics-driven React elements"
+    },
+    {
+      "domain": "pinui.xyz",
+      "url": "https://www.pinui.xyz/",
+      "httpStatus": 200,
+      "title": "Pin UI — Components that are unique"
+    },
+    {
+      "domain": "toolcraft.sh",
+      "url": "https://toolcraft.sh/",
+      "httpStatus": 200,
+      "title": "Toolcraft – Build your own design apps with AI."
+    },
+    {
+      "domain": "reui.io",
+      "url": "https://reui.io/",
+      "httpStatus": 200,
+      "title": "Free Shadcn UI Components, Blocks, Icons, Templates &amp; MCP - ReUI"
+    },
+    {
+      "domain": "horizonx.so",
+      "url": "https://horizonx.so/",
+      "httpStatus": 200,
+      "title": "HorizonX | UI Kits, Textures, Shaders &amp; Mockups for Vibe Coders"
+    },
+    {
+      "domain": "originkit.dev",
+      "url": "https://www.originkit.dev/",
+      "httpStatus": 200,
+      "title": "Originkit — Free Animated component library for modern websites"
+    },
+    {
+      "domain": "transitions.dev",
+      "url": "https://transitions.dev/",
+      "httpStatus": 200,
+      "title": "Transitions.dev: UI transitions for AI agents"
+    },
+    {
+      "domain": "beui.dev",
+      "url": "https://beui.dev/",
+      "httpStatus": 200,
+      "title": "Animated Components for React and Next.js · beUI"
+    },
+    {
+      "domain": "obsidianui.dev",
+      "url": "https://www.obsidianui.dev/",
+      "httpStatus": 200,
+      "title": "ObsidianUI - React &amp; Tailwind CSS Components Library"
+    },
+    {
+      "domain": "ui.aceternity.com",
+      "url": "https://ui.aceternity.com/",
+      "httpStatus": 200,
+      "title": "Aceternity UI — React &amp; Tailwind CSS Component Library"
+    },
+    {
+      "domain": "astryx.atmeta.com",
+      "url": "https://astryx.atmeta.com/",
+      "httpStatus": 200,
+      "title": "Astryx Design System"
+    },
+    {
+      "domain": "reverseui.com",
+      "url": "https://reverseui.com/",
+      "httpStatus": 200,
+      "title": "Reverse UI | Premium Animated UI Components for Modern Apps"
+    }
+  ],
+  "sources": [
+    {
+      "name": "badge",
+      "url": "https://uiarc.dev/r/badge.json",
+      "sha256": "c6cf4d0e060899fe8ab92e0100f86afb55b9ce2659884c9812179dfdc32e4b45",
+      "license": "MIT",
+      "upstreamDependencies": [
+        "motion"
+      ],
+      "installed": "source reference; selected CSS recipes adapted without runtime dependencies"
+    },
+    {
+      "name": "button",
+      "url": "https://uiarc.dev/r/button.json",
+      "sha256": "c08135756bc729575f1623ec28f1058537b67182592482cee10259386eb875d8",
+      "license": "MIT",
+      "upstreamDependencies": [
+        "motion"
+      ],
+      "installed": "source reference; selected CSS recipes adapted without runtime dependencies"
+    },
+    {
+      "name": "card",
+      "url": "https://uiarc.dev/r/card.json",
+      "sha256": "dca69008994c57e3e7d448af13d41f31b3257dde34fe2db8f3ebb1d58828a578",
+      "license": "MIT",
+      "upstreamDependencies": [
+        "@radix-ui/react-dialog",
+        "lucide-react",
+        "motion"
+      ],
+      "installed": "source reference; selected CSS recipes adapted without runtime dependencies"
+    },
+    {
+      "name": "empty-state",
+      "url": "https://uiarc.dev/r/empty-state.json",
+      "sha256": "dc11e9d1619c90548685d9690383accb2ae9d7a4d24fd738d94c03b1cc4538c0",
+      "license": "MIT",
+      "upstreamDependencies": [
+        "lucide-react",
+        "motion"
+      ],
+      "installed": "source reference; selected CSS recipes adapted without runtime dependencies"
+    },
+    {
+      "name": "input",
+      "url": "https://uiarc.dev/r/input.json",
+      "sha256": "a712c591d0859406a340bcd2806c97788aadcb751079bde55975d602d35926c7",
+      "license": "MIT",
+      "upstreamDependencies": [
+        "motion"
+      ],
+      "installed": "source reference; selected CSS recipes adapted without runtime dependencies"
+    },
+    {
+      "name": "tabs",
+      "url": "https://uiarc.dev/r/tabs.json",
+      "sha256": "0bdb8a079ad3b634b728f2b42cb590df4301bec991900db12281e5d34641085f",
+      "license": "MIT",
+      "upstreamDependencies": [
+        "@radix-ui/react-tabs",
+        "lucide-react",
+        "motion"
+      ],
+      "installed": "source reference; selected CSS recipes adapted without runtime dependencies"
+    },
+    {
+      "name": "textarea",
+      "url": "https://uiarc.dev/r/textarea.json",
+      "sha256": "a495fd50bdffbb9cea8bcab221d9589a0040ab7322d31543e559ded35e33daea",
+      "license": "MIT",
+      "upstreamDependencies": [
+        "motion"
+      ],
+      "installed": "source reference; selected CSS recipes adapted without runtime dependencies"
+    }
+  ]
+}

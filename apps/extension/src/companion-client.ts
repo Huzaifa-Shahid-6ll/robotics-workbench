@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
 import { isControlResponse, isProjectResponse, methodPolicies, type ControlRequest, type ControlResult, type ProjectRequest } from '@robotics-workbench/contracts';
+export { isManifest, isOperationReceipt } from '@robotics-workbench/contracts';
 
 export class CompanionClient {
   private child?: ChildProcess;
@@ -11,7 +12,14 @@ export class CompanionClient {
   private pending = new Map<string, { resolve: (result: ControlResult) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
   private projectPending = new Map<string, { resolve: (result: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
 
-  constructor(private readonly script: string, private readonly executable: string, private readonly log: (line: string) => void, private readonly onDisconnected: () => void = () => {}, private readonly project?: { projectRoot: string; dataRoot: string; arduinoPath?: string; nativeBindingPath?: string; codexPath?: string; opencodePath?: string; kicadPath?: string; kicadSha256?: string; cadPythonPath?: string }) {}
+  constructor(
+    private readonly script: string,
+    private readonly executable: string,
+    private readonly log: (line: string) => void,
+    private readonly onDisconnected: () => void = () => {},
+    private readonly project?: { projectRoot: string; dataRoot: string; arduinoPath?: string; arduinoConfigPath?: string; nativeBindingPath?: string; codexPath?: string; opencodePath?: string; kicadPath?: string; kicadSha256?: string; cadPythonPath?: string; providerEnvironment?: { USERPROFILE: string; APPDATA: string; LOCALAPPDATA: string } },
+    private readonly mode?: 'standalone-observation' | 'standalone-shared',
+  ) {}
 
   get pid(): number | undefined { return this.child?.pid; }
 
@@ -30,14 +38,17 @@ export class CompanionClient {
     for (const key of ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA']) {
       if (process.env[key]) env[key] = process.env[key];
     }
+    if (this.mode === 'standalone-shared' && this.project?.providerEnvironment) Object.assign(env, this.project.providerEnvironment);
     const args = this.project ? ['--project-root', this.project.projectRoot, '--data-root', this.project.dataRoot] : [];
     if (this.project?.arduinoPath) args.push('--arduino-path', this.project.arduinoPath);
+    if (this.project?.arduinoConfigPath) args.push('--arduino-config-path', this.project.arduinoConfigPath);
     if (this.project?.nativeBindingPath) args.push('--native-binding-path', this.project.nativeBindingPath);
     if (this.project?.codexPath) args.push('--codex-path', this.project.codexPath);
     if (this.project?.opencodePath) args.push('--opencode-path', this.project.opencodePath);
     if (this.project?.kicadPath) args.push('--kicad-path', this.project.kicadPath);
     if (this.project?.kicadSha256) args.push('--kicad-sha256', this.project.kicadSha256);
     if (this.project?.cadPythonPath) args.push('--cad-python-path', this.project.cadPythonPath);
+    if (this.mode) args.push(`--${this.mode}`);
     const child = spawn(this.executable, [this.script, ...args], {
       env, cwd: dirname(this.script),
       serialization: 'json', stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true
@@ -81,6 +92,7 @@ export class CompanionClient {
     await new Promise<void>((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
     const result = await this.request('companion.hello');
     if (result.state !== 'ready' || result.pid !== child.pid) throw new Error('INVALID_REQUEST: Companion identity mismatch.');
+    if (result.mode !== this.mode) throw new Error('INVALID_REQUEST: Companion authority mode mismatch.');
     this.log(`Connected to companion PID ${result.pid}, ${result.runtimeVersion}.`);
     return result;
   }
@@ -111,10 +123,11 @@ export class CompanionClient {
       const child = this.child;
       if (!child?.connected) { reject(new Error('Companion is disconnected.')); return; }
       const requestId = randomUUID();
+      const timeoutMs = this.mode && method === 'companion.hello' ? 15_000 : 5_000;
       const timer = setTimeout(() => {
         this.pending.delete(requestId);
-        reject(new Error(`TIMEOUT: ${method} exceeded 5 seconds.`));
-      }, 5000);
+        reject(new Error(`TIMEOUT: ${method} exceeded ${timeoutMs / 1000} seconds.`));
+      }, timeoutMs);
       this.pending.set(requestId, { resolve, reject, timer });
       child.send({ schemaVersion: 1, requestId, method, params: {} } satisfies ControlRequest, error => {
         if (!error) return;

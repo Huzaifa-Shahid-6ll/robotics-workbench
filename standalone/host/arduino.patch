@@ -1,0 +1,224 @@
+--- a/arduino-ide-extension/src/browser/arduino-ide-frontend-module.ts
++++ b/arduino-ide-extension/src/browser/arduino-ide-frontend-module.ts
+@@ -381,7 +381,10 @@
+   }
+ );
+ 
++import { bindRoboticsFrontend } from './robotics-widget';
++
+ export default new ContainerModule((bind, unbind, isBound, rebind) => {
++  bindRoboticsFrontend(bind);
+   // Commands, colors, theme adjustments, and toolbar items
+   bind(ArduinoFrontendContribution).toSelf().inSingletonScope();
+   bind(CommandContribution).toService(ArduinoFrontendContribution);
+--- a/arduino-ide-extension/src/node/arduino-ide-backend-module.ts
++++ b/arduino-ide-extension/src/node/arduino-ide-backend-module.ts
+@@ -122,7 +122,14 @@
+ import { VsCodePluginScanner } from './theia/plugin-ext-vscode/scanner-vscode';
+ import { rebindParcelFileSystemWatcher } from './theia/filesystem/parcel-bindings';
+ 
++import { bindRoboticsBackend } from './robotics-backend';
++import { bindRoboticsDocumentCommit } from './robotics-document-commit';
++import { bindRoboticsAgentBackend } from './robotics-agent-backend';
++
+ export default new ContainerModule((bind, unbind, isBound, rebind) => {
++  bindRoboticsBackend(bind);
++  bindRoboticsDocumentCommit(bind);
++  bindRoboticsAgentBackend(bind);
+   bind(BackendApplication).toSelf().inSingletonScope();
+   rebind(TheiaBackendApplication).toService(BackendApplication);
+ 
+--- a/arduino-ide-extension/src/browser/contributions/verify-sketch.ts
++++ b/arduino-ide-extension/src/browser/contributions/verify-sketch.ts
+@@ -2,6 +2,7 @@
+ import { nls } from '@theia/core/lib/common/nls';
+ import { inject, injectable } from '@theia/core/shared/inversify';
+ import type { CompileSummary, CoreService } from '../../common/protocol';
++import { UserAbortApplicationError } from '../../common/protocol/progressible';
+ import { ArduinoMenus } from '../menu/arduino-menus';
+ import { CurrentSketch } from '../sketches-service-client-impl';
+ import {
+@@ -18,6 +19,13 @@
+ } from './contribution';
+ import { CoreErrorHandler } from './core-error-handler';
+ 
++export type RoboticsVerify = {
++  readonly sketch: string;
++  readonly sketchUri: string;
++  readonly fqbn?: string;
++  readonly label: 'Compiling' | 'Compiled' | 'No compile summary' | 'Failed — see Arduino Output' | 'Cancelled';
++};
++
+ export const CompileSummaryProvider = Symbol('CompileSummaryProvider');
+ export interface CompileSummaryProvider {
+   readonly compileSummary: CompileSummary | undefined;
+@@ -71,6 +79,13 @@
+   private readonly onDidChangeCompileSummaryEmitter = new Emitter<
+     CompileSummary | undefined
+   >();
++  private readonly roboticsVerifyEmitter = new Emitter<void>();
++  readonly onDidChangeRoboticsVerify = this.roboticsVerifyEmitter.event;
++  private _roboticsVerify: RoboticsVerify | undefined;
++  get roboticsVerify(): RoboticsVerify | undefined {
++    return this._roboticsVerify;
++  }
++
+   private verifyProgress: VerifyProgress = 'idle';
+   private _compileSummary: CompileSummary | undefined;
+ 
+@@ -179,6 +194,7 @@
+       return undefined;
+     }
+ 
++    let started = false;
+     try {
+       this.verifyProgress = params?.mode ?? 'explicit';
+       this.onDidChangeEmitter.fire();
+@@ -196,6 +212,12 @@
+         return options;
+       }
+ 
++      const updateRoboticsVerify = (label: RoboticsVerify['label']) => {
++        this._roboticsVerify = { sketch: options.sketch.name, sketchUri: options.sketch.uri, fqbn: options.fqbn, label };
++        this.roboticsVerifyEmitter.fire();
++      };
++      started = true;
++      updateRoboticsVerify('Compiling');
+       const compileSummary = await this.doWithProgress({
+         progressText: nls.localize(
+           'arduino/sketch/compile',
+@@ -217,12 +239,22 @@
+       );
+ 
+       this.updateCompileSummary(compileSummary);
++      updateRoboticsVerify(compileSummary ? 'Compiled' : 'No compile summary');
+ 
+       // Returns with the used options for the compilation
+       // so that follow-up tasks (such as upload) can reuse the compiled code.
+       // Note that the `fqbn` is already decorated with the board settings, if any.
+       return options;
+     } catch (e) {
++      if (started && this._roboticsVerify) {
++        this._roboticsVerify = {
++          ...this._roboticsVerify,
++          label: e && typeof e === 'object' && UserAbortApplicationError.is(e)
++            ? 'Cancelled'
++            : 'Failed — see Arduino Output',
++        };
++        this.roboticsVerifyEmitter.fire();
++      }
+       this.handleError(e);
+       return undefined;
+     } finally {
+diff --git a/arduino-ide-extension/src/browser/theia/filesystem/file-resource.ts b/arduino-ide-extension/src/browser/theia/filesystem/file-resource.ts
+index f1b49cf..3d75364 100644
+--- a/arduino-ide-extension/src/browser/theia/filesystem/file-resource.ts
++++ b/arduino-ide-extension/src/browser/theia/filesystem/file-resource.ts
+@@ -1,6 +1,6 @@
+-import { ResourceSaveOptions } from '@theia/core/lib/common/resource';
++import { ResourceError, ResourceSaveOptions } from '@theia/core/lib/common/resource';
+ import URI from '@theia/core/lib/common/uri';
+-import { injectable } from '@theia/core/shared/inversify';
++import { inject, injectable } from '@theia/core/shared/inversify';
+ import {
+   FileResource,
+   FileResourceOptions,
+@@ -13,9 +13,13 @@ import {
+   FileOperationResult,
+ } from '@theia/filesystem/lib/common/files';
+ import PQueue from 'p-queue';
++import { RoboticsDocumentSave } from '../../robotics-document-save';
+ 
+ @injectable()
+ export class FileResourceResolver extends TheiaFileResourceResolver {
++  @inject(RoboticsDocumentSave)
++  private readonly roboticsSave: RoboticsDocumentSave;
++
+   override async resolve(uri: URI): Promise<WriteQueuedFileResource> {
+     let stat;
+     try {
+@@ -37,9 +41,9 @@ export class FileResourceResolver extends TheiaFileResourceResolver {
+     }
+     return new WriteQueuedFileResource(uri, this.fileService, {
+       readOnly: stat?.isReadonly ?? false,
+-      shouldOverwrite: () => this.shouldOverwrite(uri),
++      shouldOverwrite: () => this.roboticsSave.get(uri) ? Promise.resolve(false) : this.shouldOverwrite(uri),
+       shouldOpenAsText: (error) => this.shouldOpenAsText(uri, error),
+-    });
++    }, this.roboticsSave);
+   }
+ }
+ 
+@@ -49,7 +53,7 @@ class WriteQueuedFileResource extends FileResource {
+   constructor(
+     uri: URI,
+     fileService: FileService,
+-    options: FileResourceOptions
++    options: FileResourceOptions, roboticsSave: RoboticsDocumentSave
+   ) {
+     super(uri, fileService, options);
+     const originalDoWrite = this['doWrite'];
+@@ -67,21 +71,23 @@ class WriteQueuedFileResource extends FileResource {
+     if (originalSaveStream) {
+       this['saveStream'] = (content, options) =>
+         this.writeQueue.add(() =>
+-          originalSaveStream.bind(this)(content, options)
++          roboticsSave.get(uri) ? Promise.reject(ResourceError.OutOfSync({ message: 'Use the guarded full-content save.' })) : originalSaveStream.call(this, content, options)
+         );
+     }
+     const originalSaveContents = this['saveContents'];
+     if (originalSaveContents) {
+       this['saveContents'] = (content, options) =>
+         this.writeQueue.add(() =>
+-          originalSaveContents.bind(this)(content, options)
++          roboticsSave.write(uri, content, options?.encoding, () => originalSaveContents.call(this, content, options), async () => { await this.readContents({ encoding: options?.encoding }); })
+         );
+     }
+     const originalSaveContentChanges = this['saveContentChanges'];
+     if (originalSaveContentChanges) {
+       this['saveContentChanges'] = (changes, options) =>
+         this.writeQueue.add(() =>
+-          originalSaveContentChanges.bind(this)(changes, options)
++          roboticsSave.get(uri)
++            ? Promise.reject(ResourceError.OutOfSync({ message: 'Use the guarded full-content save.' }))
++            : originalSaveContentChanges.call(this, changes, options)
+         );
+     }
+   }
+--- a/arduino-ide-extension/src/electron-main/ide-updater/ide-updater-impl.ts
++++ b/arduino-ide-extension/src/electron-main/ide-updater/ide-updater-impl.ts
+@@ -38,6 +38,7 @@
+   }
+ 
+   async init(channel: UpdateChannel, baseUrl: string): Promise<void> {
++    if (process.env.RWB_STANDALONE_MANUAL_UPDATES === '1') return;
+     this.updater.autoDownload = false;
+     this.updater.channel = channel;
+     this.updater.setFeedURL({
+@@ -51,6 +52,10 @@
+   }
+ 
+   async checkForUpdates(initialCheck?: boolean): Promise<UpdateInfo | void> {
++    if (process.env.RWB_STANDALONE_MANUAL_UPDATES === '1') {
++      if (initialCheck) return;
++      throw new Error('Robotics Workbench uses manual updates. Install only a verified Robotics Workbench package.');
++    }
+     if (initialCheck) {
+       if (this.isAlreadyChecked) return Promise.resolve();
+       this.isAlreadyChecked = true;
+@@ -94,6 +99,7 @@
+   }
+ 
+   async downloadUpdate(): Promise<void> {
++    if (process.env.RWB_STANDALONE_MANUAL_UPDATES === '1') return;
+     try {
+       await this.updater.downloadUpdate(this.cancellationToken);
+     } catch (e) {
+@@ -107,6 +113,7 @@
+   }
+ 
+   quitAndInstall(): void {
++    if (process.env.RWB_STANDALONE_MANUAL_UPDATES === '1') return;
+     this.updater.quitAndInstall();
+   }
+ 

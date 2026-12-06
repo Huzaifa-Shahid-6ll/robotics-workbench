@@ -1,0 +1,129 @@
+/* Control treatments adapt Arc UI (MIT); see packages/webviews/src/ui/THIRD-PARTY-NOTICES.md. */
+.rw-spike {
+  height: 100%;
+  min-width: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 12px;
+  background: var(--rw-surface-main, var(--theia-editor-background));
+  color: var(--rw-text-primary, var(--theia-foreground));
+  font: 14px/1.45 'IBM Plex Sans', var(--theia-ui-font-family, 'Segoe UI'), sans-serif;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.rw-spike[data-rw-theme="contrast"] {
+  --rw-surface-main: var(--theia-editor-background, Canvas);
+  --rw-surface-elevated: var(--theia-editor-background, Canvas);
+  --rw-surface-hover: var(--rw-surface-main);
+  --rw-border-subtle: var(--theia-foreground, CanvasText);
+  --rw-border-strong: var(--theia-foreground, ButtonText);
+  --rw-text-primary: var(--theia-foreground, CanvasText);
+  --rw-text-secondary: var(--theia-foreground, CanvasText);
+  --rw-interaction-selected: var(--rw-surface-main);
+  --rw-focus-ring: var(--theia-focusBorder, Highlight);
+  --rw-status-error: var(--theia-errorForeground, CanvasText);
+}
+.rw-spike h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+.rw-spike h3 { margin: 16px 0 8px; font-size: 14px; font-weight: 600; }
+.rw-spike dl { margin: 0; }
+.rw-spike dt { color: var(--rw-text-secondary, var(--theia-foreground)); margin-top: 8px; }
+.rw-spike dd { margin: 0; }
+.rw-spike dd ul { margin: 4px 0; padding-inline-start: 16px; }
+.rw-spike-actions,
+.rw-shell-tabs,
+.rw-shell-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.rw-spike-actions { gap: 8px; margin: 12px 0; }
+.rw-spike button {
+  box-sizing: border-box;
+  border: 1px solid var(--rw-border-strong, ButtonText);
+  border-radius: 6px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 8px;
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.45;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 120ms ease;
+  overflow-wrap: anywhere;
+  background: var(--rw-surface-elevated, ButtonFace);
+  color: var(--rw-text-primary, ButtonText);
+}
+.rw-spike button:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--rw-surface-hover, ButtonFace);
+  border-color: var(--rw-interaction-accent, var(--rw-focus-ring, Highlight));
+}
+.rw-spike button:disabled,
+.rw-spike button[aria-disabled="true"] {
+  color: var(--rw-text-secondary, GrayText);
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.rw-spike :is(button, input, select, textarea, summary, [role="tabpanel"]):focus-visible {
+  outline: 2px solid var(--rw-focus-ring, Highlight);
+  outline-offset: 2px;
+}
+.rw-spike :is(input, select, textarea) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 32px;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--rw-border-strong, ButtonText);
+  border-radius: 6px;
+  background: var(--rw-surface-elevated, Field);
+  color: var(--rw-text-primary, FieldText);
+  font: inherit;
+  transition: border-color 120ms ease;
+}
+.rw-spike textarea { min-height: 64px; resize: vertical; font-family: 'IBM Plex Mono', Consolas, monospace; }
+.rw-spike :is(input, textarea)::placeholder { color: var(--rw-text-secondary, GrayText); opacity: 1; }
+.rw-spike label { display: grid; gap: 4px; min-width: 0; }
+.rw-spike :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--rw-status-error, CanvasText); }
+.rw-spike :is(input, textarea)[readonly] { border-style: dashed; }
+.rw-spike :is(input, select, textarea):disabled { color: var(--rw-text-secondary, GrayText); }
+.rw-spike summary { cursor: pointer; padding-block: 8px; }
+.rw-spike details { border-top: 1px solid var(--rw-border-subtle, CanvasText); }
+.rw-spike > dl { display: grid; grid-template-columns: minmax(80px, 0.4fr) minmax(0, 1fr); gap: 8px 12px; padding-block: 12px; }
+.rw-spike > dl dt { margin: 0; }
+.rw-agent, .rw-review { border: 1px solid var(--rw-border-subtle, CanvasText); border-radius: 6px; padding: 12px; margin-top: 12px; }
+.rw-agent form { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--rw-border-strong, ButtonText); border-radius: 6px; background: var(--rw-surface-elevated, Canvas); }
+.rw-agent form:focus-within { border-color: var(--rw-focus-ring, Highlight); }
+.rw-agent [aria-label="Task transcript"] { display: grid; gap: 8px; margin-block: 12px; }
+.rw-agent [aria-label="Task transcript"] > p { margin: 0; padding: 12px; border: 1px solid var(--rw-border-subtle, CanvasText); border-radius: 6px; }
+.rw-shell {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rw-border-subtle, CanvasText);
+}
+.rw-shell :is(button[role="tab"][aria-selected="true"], button[aria-pressed="true"]) {
+  background: var(--rw-interaction-selected, ButtonFace);
+  border-color: var(--rw-interaction-accent, ButtonText);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rw-shell-action p,
+.rw-shell-error {
+  margin: 4px 0 0;
+}
+.rw-shell-error { color: var(--rw-status-error, CanvasText); }
+@media (prefers-reduced-motion: reduce) {
+  .rw-spike,
+  .rw-spike * { scroll-behavior: auto; transition: none; animation: none; }
+}
+@media (forced-colors: active) {
+  .rw-shell :is(button[role="tab"][aria-selected="true"], button[aria-pressed="true"]) { border-color: Highlight; }
+  .rw-spike :is(button, input, select, textarea, summary, [role="tabpanel"]):focus-visible { outline-color: Highlight; }
+  .rw-spike button:disabled,
+  .rw-spike button[aria-disabled="true"] { color: GrayText; }
+}
+@container (max-width: 359px) {
+  .rw-spike > dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .rw-spike > dl dd { margin-bottom: 8px; }
+}

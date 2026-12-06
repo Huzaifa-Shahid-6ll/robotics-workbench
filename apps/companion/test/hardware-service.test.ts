@@ -1,7 +1,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import fs from 'node:fs/promises';
 import { join } from 'node:path';
@@ -12,7 +12,7 @@ import { fingerprintTree, type CompileResult, type DiscoveredPort } from '@robot
 import { FakeSerialTransport } from '../../../packages/test-fixtures/devices/fake-serial';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, managed = false) {
   const temp = mkdtempSync(join(tmpdir(), 'workbench-hardware-'));
   const root = join(temp, 'Probe'); mkdirSync(root);
   const manifest = JSON.parse(readFileSync('examples/workbench.valid.json', 'utf8'));
@@ -22,6 +22,12 @@ async function fixture(t: TestContext) {
   const project = new ProjectService(root, join(temp, 'data'));
   t.after(async () => { await project.shutdown(); rmSync(temp, { recursive: true, force: true }); });
   const transport = new FakeSerialTransport();
+  const writes: Buffer[] = [];
+  const serial = {
+    open: async (options: Parameters<typeof transport.open>[0]) => Object.assign(await transport.open(options), {
+      write: async (bytes: Uint8Array) => { writes.push(Buffer.from(bytes)); },
+    }),
+  };
   let uploads = 0, compilations = 0, failed = false, staleTool = false;
   let ports: DiscoveredPort[] = [{ address: 'COM4', protocol: 'serial', label: 'Synthetic Uno', properties: { serialNumber: 'synthetic-only', vid: '2341', pid: '0043' }, matchingBoards: [{ name: 'Uno fixture', fqbn: 'arduino:avr:uno' }] }];
   const processResult = { exitCode: 0, signal: null, stdout: 'synthetic', stderr: '', stdoutBytes: 9, stderrBytes: 0, stdoutTruncated: false, stderrTruncated: false, logsTruncated: false, timedOut: false, cancelled: false, terminationObserved: true };
@@ -40,13 +46,13 @@ async function fixture(t: TestContext) {
     },
     upload: async () => { uploads++; assert.ok(transport.connections.every(item => item.closed)); return processResult; }
   };
-  const hardware = new HardwareService(project, process.execPath, undefined, { arduino: adapter, transport });
+  const hardware = new HardwareService(project, process.execPath, undefined, { arduino: adapter, transport: managed ? serial : transport, ...(managed ? { arduinoConfigPath: join(temp, 'arduino-cli.yaml') } : {}) });
   const request = (method: ProjectRequest['method'], params: Record<string, unknown>, revision?: number): ProjectRequest => ({ schemaVersion: 1, requestId: randomUUID(), projectId: project.projectId, method, params, ...(revision !== undefined ? { expectedProjectRevision: revision } : {}) });
   const call = async <T>(value: ProjectRequest): Promise<T> => { const response = await hardware.handle(value); if (response.error) throw new WorkbenchError(response.error.code, response.error.message); return response.result as T; };
-  const compile = async () => {
+  const compile = async (hostOptions?: Record<string, unknown>) => {
     const prepRequest = request('project.prepareBuild', { targetId: manifest.targets[0].targetId, documentHashes: [{ path: 'Probe.ino', sha256: sha(readFileSync(sketch, 'utf8')) }] }, 1);
     const prepared = await call<{ sourceSnapshotId: string }>(prepRequest);
-    const compileRequest = request('build.compile', { targetId: manifest.targets[0].targetId, sourceSnapshotId: prepared.sourceSnapshotId }, 1);
+    const compileRequest = request('build.compile', { targetId: manifest.targets[0].targetId, sourceSnapshotId: prepared.sourceSnapshotId, ...(hostOptions ? { hostOptions } : {}) }, 1);
     const receipt = await call<OperationReceipt>(compileRequest);
     return { prepared, prepRequest, compileRequest, receipt: await project.jobs.wait(receipt.operationId) };
   };
@@ -54,7 +60,7 @@ async function fixture(t: TestContext) {
     const device = (await hardware.discover()).find(item => item.observation.connected)!;
     return request('firmware.upload', { buildId: build.buildId, artifactId: build.uploadArtifact.artifactId, artifactSha256: build.uploadArtifact.sha256, deviceId: device.observation.deviceId, expectedDeviceObservationId: device.observation.observationId, fqbn: 'arduino:avr:uno', resumeMonitoring: true }, 1);
   };
-  return { temp, root, sketch, project, hardware, transport, call, request, compile, uploadRequest,
+  return { temp, root, sketch, project, hardware, transport, writes, call, request, compile, uploadRequest,
     counters: () => ({ uploads, compilations }), fail: () => { failed = true; }, stale: () => { staleTool = true; }, ports: (value: DiscoveredPort[]) => { ports = value; } };
 }
 
@@ -89,6 +95,7 @@ test('root sketch snapshot, immutable compile receipts, replay and failed-build 
   assert.ok(summary); assert.equal(summary.uploadArtifact, undefined);
   const diagnostics = await f.call<{ items: unknown[] }>(f.request('build.diagnostics', { buildId: summary.buildId }));
   assert.equal(diagnostics.items.length, 1);
+  assert.deepEqual(await f.call(f.request('build.diagnostics', { operationId: bad.receipt.operationId })), diagnostics);
   const failedBuild = f.project.store.listRecords<any>('builds', f.project.projectId).find(item => item.buildId === summary.buildId);
   const expanded = { ...failedBuild, buildId: randomUUID(), diagnostics: Array.from({ length: 30 }, () => ({ ...failedBuild.diagnostics[0], message: 'x'.repeat(1800) })) };
   f.project.store.putRecord('builds', expanded.buildId, f.project.projectId, expanded);
@@ -97,6 +104,83 @@ test('root sketch snapshot, immutable compile receipts, replay and failed-build 
   const next = await f.call<{ items: unknown[] }>(f.request('build.diagnostics', { buildId: expanded.buildId, cursor: page.nextCursor }));
   assert.ok(next.items.length > 1); assert.ok(Buffer.byteLength(JSON.stringify(next)) < 32768);
   await assert.rejects(f.call(f.request('build.diagnostics', { buildId: build.buildId, cursor: page.nextCursor })), { code: 'INVALID_REQUEST' });
+});
+
+test('managed native display and retained capture share one serial owner and never replay a write across upload', async t => {
+  const f = await fixture(t, true);
+  const build = await f.compile();
+  const device = (await f.hardware.discover())[0].observation;
+  const monitor = randomUUID(), plotter = randomUUID();
+  const serial = (action: string, sessionId: string, extra = {}) => f.request('standalone.serial', { action, sessionId, ...extra });
+  await f.call(serial('open', monitor, { port: 'COM4', baudRate: 9600 }));
+  await f.call(serial('open', plotter, { port: 'COM4', baudRate: 9600 }));
+  const capture = await f.call<OperationReceipt>(f.request('serial.capture', { deviceId: device.deviceId, baudRate: 9600, durationMs: 60000 }));
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(f.transport.connections.length, 1);
+  f.transport.emit('COM4', Buffer.from('shared\n'));
+  const preview = { state: 'monitoring', bytes: Buffer.from('shared\n').toString('base64'), omittedBytes: 0 };
+  assert.deepEqual(await f.call(serial('read', monitor)), preview);
+  assert.deepEqual(await f.call(serial('read', plotter)), preview);
+  await f.call(serial('close', plotter));
+  assert.equal(f.transport.connections[0].closed, false);
+
+  const send = serial('send', monitor, { bytes: Buffer.from('explicit\r\n').toString('base64') });
+  const { receiptId } = await f.call<{ receiptId: string }>(send);
+  const record = f.project.store.getRecord('observations', receiptId, f.project.projectId) as { status: string; sha256: string; basis: string };
+  assert.equal(record.status, 'sent');
+  assert.equal(record.sha256, sha('explicit\r\n'));
+  assert.equal(record.basis, 'serial-driver-reported');
+  await assert.rejects(f.call(send), { code: 'OUTCOME_UNKNOWN' });
+
+  const requested = await f.uploadRequest(build.receipt.result as Parameters<typeof f.uploadRequest>[0]);
+  const upload = await f.call<OperationReceipt>(requested);
+  const outcome = await f.project.jobs.wait(upload.operationId);
+  assert.equal(outcome.status, 'succeeded');
+  assert.equal(outcome.result?.verification, 'uploader-reported-only');
+  assert.equal(f.transport.connections.length, 2);
+  assert.equal(f.transport.connections[0].closed, true);
+  f.transport.emit('COM4', Buffer.from('reacquired\n'));
+  assert.deepEqual(await f.call(serial('read', monitor)), { ...preview, bytes: Buffer.from('reacquired\n').toString('base64') });
+  assert.deepEqual(f.writes, [Buffer.from('explicit\r\n')]);
+  assert.equal(f.counters().uploads, 1);
+  await f.call(serial('close', monitor));
+  assert.equal(f.transport.connections[1].closed, false, 'The capture still owns its subscription.');
+  f.project.jobs.requestCancel(f.project.projectId, capture.operationId);
+  assert.equal((await f.project.jobs.wait(capture.operationId)).status, 'cancelled');
+});
+
+test('managed binary export publishes only the completed immutable build without editing the sketch', async t => {
+  const f = await fixture(t, true);
+  const source = readFileSync(f.sketch);
+  const sketchFiles = readdirSync(f.root);
+  const { receipt, compileRequest } = await f.compile({ warnings: 'default', verbose: false, exportBinaries: true });
+  assert.equal(receipt.status, 'succeeded');
+  const exported = receipt.result?.exported as { directory: string; files: { name: string; sha256: string; artifactId: string }[] };
+  assert.equal(exported.directory, join(f.hardware.workRoot, 'exports', String(receipt.result?.buildId)));
+  assert.deepEqual(readdirSync(exported.directory), exported.files.map(item => item.name));
+  for (const file of exported.files) {
+    assert.equal(createHash('sha256').update(readFileSync(join(exported.directory, file.name))).digest('hex'), file.sha256);
+    assert.equal(f.project.store.getArtifact(f.project.projectId, file.artifactId).sha256, file.sha256);
+  }
+  assert.deepEqual(readFileSync(f.sketch), source);
+  assert.deepEqual(readdirSync(f.root), sketchFiles);
+  assert.equal((f.hardware.summaries()[0] as { sourceCurrent: boolean }).sourceCurrent, true);
+  assert.equal((await f.call<OperationReceipt>(compileRequest)).operationId, receipt.operationId);
+  f.fail();
+  assert.equal((await f.compile({ warnings: 'default', verbose: false, exportBinaries: true })).receipt.status, 'failed');
+  assert.equal(readdirSync(join(f.hardware.workRoot, 'exports')).length, 1);
+});
+
+test('failed managed native close cannot acknowledge the serial handle as closed on retry', async t => {
+  const f = await fixture(t, true), sessionId = randomUUID();
+  const serial = (params: Record<string, unknown>) => f.call(f.request('standalone.serial', { sessionId, ...params }));
+  await serial({ action: 'open', port: 'COM4', baudRate: 9600 });
+  f.transport.failClose = new Error('synthetic close failure');
+  try {
+    await assert.rejects(serial({ action: 'close' }), { code: 'DEVICE_BUSY' });
+    await assert.rejects(serial({ action: 'close' }), { code: 'DEVICE_BUSY' });
+    assert.equal(f.transport.connections[0].closed, false);
+  } finally { f.transport.failClose = undefined; }
 });
 
 test('device observation stays stable, replacements change identity, scoped admissions reject collisions', async t => {

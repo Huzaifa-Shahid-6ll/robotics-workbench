@@ -10,15 +10,19 @@
 .content { flex: 1; padding: var(--workbench-padding); min-width: 0; min-height: 96px; overflow: auto; }
 .content > section { display: grid; gap: var(--workbench-padding); }
 .message, .context-item, .review-item, .approval { display: grid; gap: var(--workbench-space); border: 1px solid var(--workbench-divider); border-radius: var(--workbench-content-radius); padding: var(--workbench-padding); min-width: 0; }
-.message-user { border-inline-start: 3px solid var(--workbench-divider); }
+.message-user { border-inline-start: 3px solid var(--workbench-divider); background: var(--workbench-raised); }
 .message-assistant h3 { color: var(--workbench-muted); }
 .context-group { display: grid; gap: var(--workbench-gap); }
-.activity { border-bottom: 1px solid var(--workbench-divider); padding-bottom: var(--workbench-space); }
+.activity { border-inline-start: 2px solid var(--workbench-divider); padding: var(--workbench-space) var(--workbench-padding); }
 .operation-list { border-top: 1px solid var(--workbench-divider); }
 .operation { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--workbench-space) var(--workbench-gap); padding-block: var(--workbench-space); }
 .operation > .meta { grid-column: 1 / -1; }
 .project-header, .task-header, .tabs, .composer { flex-shrink: 0; }
-.composer { display: grid; gap: var(--workbench-gap); background: var(--workbench-canvas); border-top: 1px solid var(--workbench-divider); padding: var(--workbench-padding); }
+.composer { display: grid; gap: var(--workbench-gap); background: var(--workbench-raised); border: 1px solid var(--workbench-border-strong); border-radius: var(--workbench-content-radius); padding: var(--workbench-padding); margin: var(--workbench-gap); }
+.composer:focus-within { border-color: var(--workbench-focus); }
+.approval { border-inline-start: 3px solid var(--workbench-focus); background: var(--workbench-raised); }
+.review-item .row, .context-item .row { align-items: start; }
+.operation { border-bottom: 1px solid var(--workbench-divider); }
 .route-settings > .meta { margin-top: var(--workbench-gap); }
 .composer-settings { display: grid; grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); gap: var(--workbench-gap); }
 .composer-settings > label:last-child { grid-column: 1 / -1; }

@@ -56,6 +56,8 @@ These are CSS variable spellings; API theme identifiers use dots, for example `e
 
 Dimensions are minima, not clipped fixed heights. Tokens MUST be exposed centrally, not copied into individual components. Code samples and numeric measurements use a monospace role; ordinary labels remain UI text. Use tabular numerals where supported without changing the host typeface. Long hashes display a short prefix with full value available by keyboard/copy; shortened hashes are presentation only.
 
+The 2026-11-18 source refresh uses [Arc-derived control recipes](../packages/webviews/src/ui/arc-controls.css) through the shared workbench stylesheet. Raised surfaces map to the host sidebar/input role, hover to the host list/input role and strong field borders to the host input border. Existing geometry and semantic colors remain authoritative. Text/background colors switch immediately with the theme; only border feedback transitions. See the [source and verification record](../ui-work/2026-11-18-components/README.md).
+
 ## Semantic color and chart rules
 
 Status always includes icon plus text. `succeeded`, `failed`, `cancelled`, and `outcome-unknown` MUST remain distinguishable in grayscale. Unknown outcomes are not successes with a warning badge. Stale context gets a textual freshness label; muted color alone is insufficient.

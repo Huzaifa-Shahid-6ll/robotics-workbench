@@ -1,0 +1,103 @@
+{
+  "method": "WCAG relative luminance of specified solid sRGB colors; not rendered UI accessibility validation",
+  "results": [
+    {
+      "pair": "dark primary/surface",
+      "foreground": "#E8EDF3",
+      "background": "#181D23",
+      "ratio": 14.4,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "dark secondary/surface",
+      "foreground": "#A9B5C4",
+      "background": "#181D23",
+      "ratio": 8.15,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "light primary/surface",
+      "foreground": "#18212B",
+      "background": "#FFFFFF",
+      "ratio": 16.26,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "light secondary/surface",
+      "foreground": "#526174",
+      "background": "#FFFFFF",
+      "ratio": 6.32,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "dark accent/surface",
+      "foreground": "#5BD6C5",
+      "background": "#181D23",
+      "ratio": 9.58,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "light accent/surface",
+      "foreground": "#087C70",
+      "background": "#FFFFFF",
+      "ratio": 5.09,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "dark success/surface",
+      "foreground": "#74D6A0",
+      "background": "#181D23",
+      "ratio": 9.58,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "light success/surface",
+      "foreground": "#167443",
+      "background": "#FFFFFF",
+      "ratio": 5.81,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "dark warning/surface",
+      "foreground": "#F3C66A",
+      "background": "#181D23",
+      "ratio": 10.57,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "light warning/surface",
+      "foreground": "#875900",
+      "background": "#FFFFFF",
+      "ratio": 6.07,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "dark error/surface",
+      "foreground": "#FF929B",
+      "background": "#181D23",
+      "ratio": 7.94,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "light error/surface",
+      "foreground": "#B42335",
+      "background": "#FFFFFF",
+      "ratio": 6.5,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "dark on-accent",
+      "foreground": "#111418",
+      "background": "#5BD6C5",
+      "ratio": 10.44,
+      "normal_text_4_5": true
+    },
+    {
+      "pair": "light on-accent",
+      "foreground": "#FFFFFF",
+      "background": "#087C70",
+      "ratio": 5.09,
+      "normal_text_4_5": true
+    }
+  ]
+}
