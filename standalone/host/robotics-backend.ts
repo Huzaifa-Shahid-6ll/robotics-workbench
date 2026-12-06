@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -196,6 +196,9 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
           kicadSha256,
           providerEnvironment,
         };
+        // The companion opens managed storage on its first project request.
+        mkdirSync(project.dataRoot, { recursive: true });
+        project.dataRoot = localPath(realpathSync(project.dataRoot));
         this.binding = {
           projectRoot, dataRoot: project.dataRoot, projectId: manifest.projectId, validate: isManifest, isReceipt: isOperationReceipt,
           engineering: { cad: isCadSnapshot, kicad: isKicadSnapshot, sheet: isKicadPreview, excerpt: isDocumentExcerpt },
@@ -215,7 +218,9 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
       this.companion = companion;
       const ready = await companion.start();
       if (ready.mode !== mode) throw new Error('Companion did not confirm the selected standalone authority mode.');
-      if (this.binding) this.binding.dataRoot = realpathSync(this.binding.dataRoot);
+      if (this.binding && realpathSync(this.binding.dataRoot) !== this.binding.dataRoot) {
+        throw new Error('Managed data path changed during startup. Reopen it explicitly.');
+      }
       if (!this.stopped) {
         const binding = this.binding;
         this.current = {
