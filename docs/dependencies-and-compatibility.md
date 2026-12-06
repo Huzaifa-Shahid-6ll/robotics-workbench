@@ -130,9 +130,9 @@ provider adapters, complete approval/error contracts and the common agent UI;
 TASK-03/TASK-04 still own coordinated physical-device operations. Supported here
 means this bounded compatibility combination, not complete-release acceptance.
 
-Development-only vsce dependency minimatch is overridden to 11.0.3 after npm
-reported GHSA-g3hv-75wg-m249. Actual package/inspection tests validate that
-combination; the final audit has zero reported vulnerabilities. Bundled code's
+The TASK-00 packaging checks and audit used a development-only vsce override to
+minimatch 11.0.3 after GHSA-g3hv-75wg-m249. The current override pins 11.0.10,
+which is outside the later audit's affected minimatch ranges. Bundled code's
 exact dependency/license inventory is generated during packaging. No fonts,
 screenshots, native dependencies or Node executable are redistributed.
 
