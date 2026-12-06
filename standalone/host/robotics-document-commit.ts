@@ -43,7 +43,8 @@ async function sameFile(path: string, expected: Buffer): Promise<boolean> {
   }
 }
 
-export async function commitDocument(input: unknown): Promise<DocumentCommitResult> {
+// Only bound backend services may provide the managed project root.
+export async function commitDocument(input: unknown, managedRoot?: string): Promise<DocumentCommitResult> {
   if (process.platform !== 'win32' || !input || typeof input !== 'object' ||
       !('uri' in input) || typeof input.uri !== 'string' || input.uri.length > 8192 ||
       !('base' in input) || typeof input.base !== 'string' || input.base.length > reviewLimit ||
@@ -61,13 +62,18 @@ export async function commitDocument(input: unknown): Promise<DocumentCommitResu
     const uri = new URL(input.uri);
     if (uri.protocol !== 'file:' || uri.host || uri.search || uri.hash) return 'unavailable';
     const path = fileURLToPath(uri);
-    if (!/^[A-Z]:\\/i.test(path) || path.slice(2).includes(':') ||
-        !/\.(?:ino|pde|h|hpp|c|cpp|s)$/i.test(basename(path))) return 'unavailable';
+    if (!/^[A-Z]:\\/i.test(path) || path.slice(2).includes(':')) return 'unavailable';
     const root = dirname(path);
-    if ((await realpath(root)).toLowerCase() !== root.toLowerCase()) return 'unavailable';
-    const sketchNames = ['.ino', '.pde'].map(extension => join(root, basename(root) + extension));
-    const sketchFiles = await Promise.all(sketchNames.map(name => lstat(name).catch(() => undefined)));
-    if (!sketchFiles.some(stat => stat?.isFile() && stat.nlink === 1)) return 'unavailable';
+    const canonicalRoot = (await realpath(root)).toLowerCase();
+    if (canonicalRoot !== root.toLowerCase()) return 'unavailable';
+    if (managedRoot !== undefined) {
+      if (basename(path) !== 'workbench.json' || canonicalRoot !== managedRoot.toLowerCase()) return 'unavailable';
+    } else {
+      if (!/\.(?:ino|pde|h|hpp|c|cpp|s)$/i.test(basename(path))) return 'unavailable';
+      const sketchNames = ['.ino', '.pde'].map(extension => join(root, basename(root) + extension));
+      const sketchFiles = await Promise.all(sketchNames.map(name => lstat(name).catch(() => undefined)));
+      if (!sketchFiles.some(stat => stat?.isFile() && stat.nlink === 1)) return 'unavailable';
+    }
     const lock = await acquire(path);
     if (!lock) return 'busy';
     let temporary: string | undefined;

@@ -56,6 +56,22 @@ windowsTest('backend retains the Windows file named streams when replacing sourc
   assert.equal(await readFile(stream, 'utf8'), 'retained metadata');
 });
 
+windowsTest('managed manifest saves stay confined to the bound root and use the same exact-byte guard', async t => {
+  const { root, request } = await fixture(t);
+  const path = join(root, 'workbench.json');
+  const base = '{"projectRevision":1}\n';
+  const content = '{"projectRevision":2}\n';
+  await writeFile(path, base);
+  const manifest = { uri: pathToFileURL(path).href, base, content, bom: false };
+  assert.equal(await commitDocument(manifest), 'unavailable');
+  assert.equal(await commitDocument(manifest, join(root, 'unbound')), 'unavailable');
+  assert.equal(await commitDocument(request, root), 'unavailable');
+  assert.equal(await readFile(path, 'utf8'), base);
+  assert.equal(await commitDocument(manifest, root), 'saved');
+  assert.equal(await commitDocument(manifest, root), 'conflict');
+  assert.equal(await readFile(path, 'utf8'), content);
+});
+
 windowsTest('an external write during staging survives and the temporary file is removed', async t => {
   const { root, path, request } = await fixture(t);
   const external = '\uFEFF' + request.base.replace('setup', 'other');
