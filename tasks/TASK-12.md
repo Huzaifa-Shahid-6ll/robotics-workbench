@@ -135,3 +135,13 @@ The release identity uses the last implementation commit, excluding operational
 verification/artifact commits. A focused real-Git fixture checks that adding
 evidence preserves that identity, while source edits change its digest and source
 commits change its revision. Exact VSIX/runtime identities remain mandatory.
+
+## Supported-host recheck, 2026-12-06
+
+The Windows version registry reported Education 22H2 build `19045.6456`. A
+read-only `SoftwareLicensingProduct` query for ESU names and descriptions found
+24 matching entries and no entry with licensed status. Windows 10 Education
+22H2 has passed its standard support end date. The local inventory did not
+establish an ESU entitlement for this machine. [Microsoft lifecycle](https://learn.microsoft.com/en-us/lifecycle/products/windows-10-enterprise-and-education) · [Microsoft ESU verification](https://learn.microsoft.com/en-us/windows/whats-new/enable-extended-security-updates)
+
+TASK-12 remains blocked on the supported-host gate and TASK-11 manual acceptance.
