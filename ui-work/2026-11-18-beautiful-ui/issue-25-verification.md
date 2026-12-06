@@ -39,7 +39,7 @@ checks:
   - commandOrProcedure: Compute SHA-256 for each source-manifest entry using LF-normalized text and raw image bytes.
     result: passed
     evidence: All 32 local hashes matched, including LoadingState.tsx at 70ee6f3b2ceb62e9576cb7ad05c772edf0d4ff84fac024f9b2b4b5036c2581a2.
-remainingGates: [Standalone native rebuild and smoke, independent review]
+remainingGates: [Standalone native rebuild and smoke, three-provider review]
 limitations: [Synthetic browser fixtures and local archive inspection cover this slice. Provider and hardware journeys were outside its scope.]
 ```
 
@@ -51,3 +51,5 @@ Local evidence under `artifacts/` is ignored by Git. These checks produced the f
 | `beautiful-ui/s08-after/agent/result.json` | `7078438edd1a5a257089b5e3e7fbabc6274d6554da03c5e8fc60365cbfa09b5d` |
 | `beautiful-ui/qa/result.json` | `bde1c86170610b51b1abfc919acb539ff3da5420528e6e9d44e49e4b9bcefae7` |
 | `robotics-workbench-0.1.0.vsix` | `0b1824873edbcdccdb2156ebe8181d9e56a922330799784138d7524c89ec37f4` |
+
+The 2026-12-06 independent Sol follow-up approved the three fixes at **9.6/10** after reviewing `396c328..4035a24`. That score covers the source, browser fixtures and VSIX. The clean public integration at `fdbdc69` also passed `npm run package` and all 16 checks in `node scripts/ui/agent-qa.mjs`. The packaged standalone smoke and three-provider review remain open in the project tracker.
