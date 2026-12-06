@@ -1,0 +1,43 @@
+.rw-shell-action .rw-engineering {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rw-engineering section,
+.rw-engineering form {
+  margin-block: 0.75rem;
+}
+
+.rw-engineering p,
+.rw-engineering li,
+.rw-shell-action pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rw-engineering-field {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.4rem;
+}
+
+.rw-engineering-field > :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--theia-input-foreground);
+  background: var(--theia-input-background);
+  border: 1px solid var(--theia-input-border, var(--theia-contrastBorder));
+}
+
+.rw-engineering-preview {
+  max-width: 100%;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.rw-engineering-preview img {
+  display: block;
+  width: 100%;
+}

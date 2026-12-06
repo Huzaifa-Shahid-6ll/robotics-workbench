@@ -11,6 +11,10 @@ import {
   RoboticsAuthorityMode,
   roboticsStatusPath,
 } from '../common/robotics-protocol';
+import { RoboticsEngineeringService, roboticsEngineeringPath } from '../common/robotics-engineering-protocol';
+import { RoboticsEngineeringBackend } from './robotics-engineering-backend';
+
+type EngineeringContract = 'cad' | 'kicad' | 'sheet' | 'excerpt';
 
 type Companion = {
   start(): Promise<Extract<RoboticsStatus, { state: 'ready' }>>;
@@ -45,6 +49,10 @@ function localPath(path: string | undefined): string {
   return path;
 }
 
+function optionalEngineeringTool(path: string | undefined): string | undefined {
+  return path && /^[a-z]:[\\/]/i.test(path) && !path.slice(2).includes(':') ? path : undefined;
+}
+
 @injectable()
 export class RoboticsBackend implements BackendApplicationContribution, RoboticsStatusService {
   private readonly enabled = process.env.RWB_SPIKE_ENABLED === '1';
@@ -52,7 +60,12 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
   private current: RoboticsStatus = { state: this.enabled ? 'idle' : 'disabled' };
   private companion?: Companion;
   private connecting?: Promise<RoboticsStatus>;
-  private binding?: { projectRoot: string; projectId: string; validate: (value: unknown) => value is BoundManifest; isReceipt: (value: unknown) => value is HardwareReceipt };
+  private binding?: {
+    projectRoot: string; dataRoot: string; projectId: string;
+    validate: (value: unknown) => value is BoundManifest;
+    isReceipt: (value: unknown) => value is HardwareReceipt;
+    engineering: Record<EngineeringContract, (value: unknown) => boolean>;
+  };
   private stopped = false;
 
   async status(): Promise<RoboticsStatus> {
@@ -75,16 +88,17 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
     return manifest;
   }
 
-  async projectBinding(): Promise<{ projectRoot: string; manifest: BoundManifest }> {
+  async projectBinding(): Promise<{ projectRoot: string; dataRoot: string; manifest: BoundManifest }> {
     if ((await this.connect()).state !== 'ready' || !this.binding) throw new Error('No managed Workbench project is connected.');
-    const { projectRoot, projectId, validate } = this.binding;
+    const { projectRoot, dataRoot, projectId, validate } = this.binding;
     if (realpathSync(projectRoot) !== projectRoot) throw new Error('Managed project path changed. Reopen it explicitly.');
+    if (realpathSync(dataRoot) !== dataRoot) throw new Error('Managed data path changed. Reopen it explicitly.');
     const manifest = this.readManifest(projectRoot, validate);
     if (manifest.projectId !== projectId) throw new Error('Managed project identity changed. Reopen it explicitly.');
-    return { projectRoot, manifest };
+    return { projectRoot, dataRoot, manifest };
   }
 
-  async requestProject(method: string, params: Record<string, unknown>, expectedProjectRevision?: number, requestId = randomUUID()): Promise<unknown> {
+  async requestProject(method: string, params: Record<string, unknown>, expectedProjectRevision?: number, requestId: string = randomUUID()): Promise<unknown> {
     const { manifest } = await this.projectBinding();
     if (!this.companion || this.current.state !== 'ready') throw new Error('Companion disconnected. Inspect retained operations before retrying.');
     return this.companion.requestProject({ schemaVersion: 1, requestId, projectId: manifest.projectId, method, params,
@@ -96,6 +110,14 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
     return value;
   }
 
+  engineeringContract(kind: EngineeringContract, value: unknown): boolean {
+    return this.binding?.engineering[kind](value) ?? false;
+  }
+
+  get cadConfigured(): boolean {
+    return Boolean(optionalEngineeringTool(process.env.RWB_SPIKE_CAD_PYTHON_PATH));
+  }
+
   private async startCompanion(): Promise<RoboticsStatus> {
     this.current = { state: 'starting' };
     try {
@@ -104,7 +126,8 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
           ![RWB_SPIKE_CLIENT, RWB_SPIKE_COMPANION, RWB_SPIKE_NODE].every(isAbsolute)) {
         throw new Error('Missing standalone companion paths.');
       }
-      const { CompanionClient, isManifest, isOperationReceipt } = createRequire(RWB_SPIKE_CLIENT)(RWB_SPIKE_CLIENT);
+      const { CompanionClient, isManifest, isOperationReceipt, isCadSnapshot, isKicadSnapshot, isKicadPreview, isDocumentExcerpt } =
+        createRequire(RWB_SPIKE_CLIENT)(RWB_SPIKE_CLIENT);
       const mode: RoboticsAuthorityMode = this.managedHardware ? 'standalone-shared' : 'standalone-observation';
       let project;
       if (this.managedHardware) {
@@ -118,6 +141,9 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
           APPDATA: localPath(process.env.RWB_SPIKE_PROVIDER_APPDATA),
           LOCALAPPDATA: localPath(process.env.RWB_SPIKE_PROVIDER_LOCALAPPDATA),
         } : undefined;
+        const configuredKicadHash = process.env.RWB_SPIKE_KICAD_SHA256;
+        const kicadSha256 = configuredKicadHash && /^[0-9a-f]{64}$/.test(configuredKicadHash) ? configuredKicadHash : undefined;
+        const kicadPath = !configuredKicadHash || kicadSha256 ? optionalEngineeringTool(process.env.RWB_SPIKE_KICAD_PATH) : undefined;
         project = {
           projectRoot,
           dataRoot: localPath(process.env.RWB_SPIKE_DATA_ROOT),
@@ -125,9 +151,15 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
           arduinoConfigPath: localPath(process.env.RWB_SPIKE_ARDUINO_CONFIG),
           codexPath: codexPath ? localPath(codexPath) : undefined,
           opencodePath: opencodePath ? localPath(opencodePath) : undefined,
+          cadPythonPath: optionalEngineeringTool(process.env.RWB_SPIKE_CAD_PYTHON_PATH),
+          kicadPath,
+          kicadSha256,
           providerEnvironment,
         };
-        this.binding = { projectRoot, projectId: manifest.projectId, validate: isManifest, isReceipt: isOperationReceipt };
+        this.binding = {
+          projectRoot, dataRoot: project.dataRoot, projectId: manifest.projectId, validate: isManifest, isReceipt: isOperationReceipt,
+          engineering: { cad: isCadSnapshot, kicad: isKicadSnapshot, sheet: isKicadPreview, excerpt: isDocumentExcerpt },
+        };
       }
       const companion: Companion = new CompanionClient(
         RWB_SPIKE_COMPANION,
@@ -142,6 +174,7 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
       this.companion = companion;
       const ready = await companion.start();
       if (ready.mode !== mode) throw new Error('Companion did not confirm the selected standalone authority mode.');
+      if (this.binding) this.binding.dataRoot = realpathSync(this.binding.dataRoot);
       if (!this.stopped) this.current = { state: 'ready', pid: ready.pid, runtimeVersion: ready.runtimeVersion, mode: ready.mode };
     } catch (error) {
       console.error('[robotics companion]', error);
@@ -175,4 +208,10 @@ export function bindRoboticsBackend(bind: interfaces.Bind): void {
       })
     );
   }).inSingletonScope();
+  bind(ConnectionHandler).toDynamicValue(({ container }) =>
+    new JsonRpcConnectionHandler<RoboticsEngineeringService>(roboticsEngineeringPath, () => {
+      const engineering = new RoboticsEngineeringBackend(container.get(RoboticsBackend));
+      return Object.assign(Object.create(null), { request: (value: unknown) => engineering.request(value) });
+    })
+  ).inSingletonScope();
 }

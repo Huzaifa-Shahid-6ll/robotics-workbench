@@ -12,6 +12,7 @@ import * as React from '@theia/core/shared/react';
 import { MonacoTextModelService } from '@theia/monaco/lib/browser/monaco-text-model-service';
 import { isRoboticsStatus, RoboticsStatus, RoboticsStatusService, roboticsStatusPath } from '../common/robotics-protocol';
 import { RoboticsAgentService, roboticsAgentPath } from '../common/robotics-agent-protocol';
+import { RoboticsEngineeringService, roboticsEngineeringPath } from '../common/robotics-engineering-protocol';
 import { BoardsServiceProvider } from './boards/boards-service-provider';
 import { VerifySketch } from './contributions/verify-sketch';
 import { ArduinoMenus } from './menu/arduino-menus';
@@ -20,6 +21,7 @@ import { RoboticsDocuments } from './robotics-documents';
 import { RoboticsDocumentSave } from './robotics-document-save';
 import { bindRoboticsShell, RoboticsShell, RoboticsShellNavigation, type RoboticsActivity, isRoboticsActivity } from './robotics-shell';
 import { RoboticsAgentPanel } from './robotics-agent-panel';
+import { RoboticsEngineeringWorkspace } from './robotics-engineering';
 import '../../src/browser/robotics-widget.css';
 import '../../src/browser/robotics-tokens.css';
 
@@ -38,6 +40,7 @@ class RoboticsWidget extends ReactWidget {
   @inject(RoboticsDocuments) private readonly documents: RoboticsDocuments;
   @inject(RoboticsShell) private readonly navigation: RoboticsShell;
   @inject(RoboticsAgentService) private readonly agents: RoboticsAgentService;
+  @inject(RoboticsEngineeringService) private readonly engineering: RoboticsEngineeringService;
   @inject(MonacoTextModelService) private readonly sourceModels: MonacoTextModelService;
 
   private activity: RoboticsActivity = 'Code';
@@ -102,6 +105,11 @@ class RoboticsWidget extends ReactWidget {
   private hasDirtySource(sketchUri: string): boolean {
     const root = new URI(sketchUri).toString().replace(/\/$/, '').toLowerCase() + '/';
     return this.sourceModels.models.some(model => model.dirty && new URI(model.uri).toString().toLowerCase().startsWith(root));
+  }
+
+  private hasDirtyCad(paths: string[]): boolean {
+    return this.sourceModels.models.some(model => model.dirty &&
+      paths.some(path => new URI(model.uri).path.toString().toLowerCase().endsWith('/' + path.toLowerCase())));
   }
 
   private async refresh(initial = false): Promise<void> {
@@ -193,7 +201,13 @@ class RoboticsWidget extends ReactWidget {
         <h2>Robotics Workbench</h2>
         <RoboticsShellNavigation shell={this.navigation} activity={this.activity}
           select={activity => { this.activity = activity; this.update(); }}
-          hasTarget={Boolean(sketch && selectedBoard?.fqbn)} />
+          hasTarget={Boolean(sketch && selectedBoard?.fqbn)}>
+          {(this.activity === 'Documents' || this.activity === 'Artifacts') &&
+            (sketch && status.state === 'ready' && status.mode === 'standalone-shared'
+              ? <RoboticsEngineeringWorkspace key={sketch.uri} activity={this.activity} service={this.engineering}
+                sketchUri={sketch.uri} hasDirtyCad={paths => this.hasDirtyCad(paths)} />
+              : <p>Open a managed Workbench sketch and connect its companion to use engineering documents and artifacts.</p>)}
+        </RoboticsShellNavigation>
         <dl>
           <dt>Sketch</dt><dd>{sketch?.name ?? (this.sketch ? 'No active sketch' : 'Reading sketch…')}</dd>
           <dt>Board</dt><dd>{selectedBoard?.fqbn ?? 'No board selected'}</dd>
@@ -265,6 +279,9 @@ export function bindRoboticsFrontend(bind: interfaces.Bind): void {
   ).inSingletonScope();
   bind(RoboticsAgentService).toDynamicValue(({ container }) =>
     WebSocketConnectionProvider.createProxy<RoboticsAgentService>(container, roboticsAgentPath)
+  ).inSingletonScope();
+  bind(RoboticsEngineeringService).toDynamicValue(({ container }) =>
+    WebSocketConnectionProvider.createProxy<RoboticsEngineeringService>(container, roboticsEngineeringPath)
   ).inSingletonScope();
   bind(RoboticsWidget).toSelf();
   bindViewContribution(bind, RoboticsView);

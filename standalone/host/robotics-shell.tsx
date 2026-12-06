@@ -13,7 +13,7 @@ import { ArduinoThemes } from './theia/core/theming';
 import { OutputChannelManager } from './theia/output/output-channel';
 import { SketchbookCommands } from './widgets/sketchbook/sketchbook-commands';
 
-const activities = ['Code', 'Hardware', 'Test', 'Artifacts'] as const;
+const activities = ['Code', 'Hardware', 'Test', 'Documents', 'Artifacts'] as const;
 const followThemePreference = 'roboticsWorkbench.followSystemTheme';
 const nativeThemePreference = 'workbench.colorTheme';
 export type RoboticsActivity = (typeof activities)[number];
@@ -135,18 +135,19 @@ export function bindRoboticsShell(bind: interfaces.Bind): void {
   });
 }
 
-const actionLabels: Record<RoboticsActivity, string> = {
+const actionLabels: Partial<Record<RoboticsActivity, string>> = {
   Code: 'Focus sketch editor',
   Hardware: 'Choose board and port',
   Test: 'Open Arduino Output',
   Artifacts: 'Export compiled binary',
 };
 
-export function RoboticsShellNavigation({ shell, activity, select, hasTarget }: {
+export function RoboticsShellNavigation({ shell, activity, select, hasTarget, children }: {
   shell: RoboticsShell;
   activity: RoboticsActivity;
   select: (activity: RoboticsActivity) => void;
   hasTarget: boolean;
+  children?: React.ReactNode;
 }): React.ReactElement {
   const tabs = React.useRef<HTMLDivElement>(null);
   const [failure, setFailure] = React.useState('');
@@ -218,10 +219,11 @@ export function RoboticsShellNavigation({ shell, activity, select, hasTarget }: 
       </div>
       <div className="rw-shell-action" id="rw-activity-actions" role="tabpanel"
         aria-labelledby={`rw-activity-${activities.indexOf(activity)}`} tabIndex={unavailable ? 0 : undefined}>
-        <button type="button" disabled={Boolean(unavailable)} onClick={() => { void openActivity(); }}>
+        {actionLabels[activity] && <button type="button" disabled={Boolean(unavailable)} onClick={() => { void openActivity(); }}>
           {actionLabels[activity]}
-        </button>
+        </button>}
         {unavailable && <p>{unavailable}</p>}
+        {children}
       </div>
       <div className="rw-shell-options">
         <button type="button" aria-disabled={layoutPending}

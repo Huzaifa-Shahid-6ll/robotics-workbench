@@ -18,13 +18,27 @@ const extension = join(checkout, 'arduino-ide-extension/src');
 const overlay = join(root, 'standalone/host');
 const patch = join(overlay, 'arduino.patch');
 const hardwarePatch = join(overlay, 'arduino-hardware.patch');
-git('apply', '--check', patch);
-git('apply', '--check', hardwarePatch);
+const apply = (file, check = false) => execFileSync('git', ['apply', ...(check ? ['--check'] : []), '-'], {
+  cwd: checkout,
+  input: readFileSync(file, 'utf8').replace(/\r\n/g, '\n'),
+});
+apply(patch, true);
+apply(hardwarePatch, true);
 const staging = join(root, 'artifacts/standalone');
 mkdirSync(staging, { recursive: true });
 await build({
   absWorkingDir: root,
-  entryPoints: ['apps/extension/src/companion-client.ts'],
+  stdin: {
+    contents: `
+      export * from './apps/extension/src/companion-client';
+      export { isCadSnapshot } from './packages/contracts/src/cad';
+      export { isKicadSnapshot, isKicadPreview } from './packages/contracts/src/kicad';
+      export { isDocumentExcerpt } from './packages/contracts/src/documents';
+    `,
+    resolveDir: root,
+    sourcefile: 'standalone-companion-client.ts',
+    loader: 'ts',
+  },
   outfile: join(staging, 'companion-client.cjs'),
   bundle: true,
   platform: 'node',
@@ -32,19 +46,24 @@ await build({
   format: 'cjs',
 });
 const tokens = readFileSync(join(root, 'Robotics-Standalone-Design-Pack/tokens/design-tokens.css'), 'utf8');
-git('apply', patch);
-git('apply', hardwarePatch);
+apply(patch);
+apply(hardwarePatch);
 for (const [target, name] of [
   ['common', 'robotics-protocol.ts'],
   ['common', 'robotics-document-protocol.ts'],
   ['common', 'robotics-agent-protocol.ts'],
+  ['common', 'robotics-engineering-protocol.ts'],
   ['node', 'robotics-backend.ts'],
   ['node', 'robotics-document-commit.ts'],
   ['node', 'robotics-agent-backend.ts'],
+  ['node', 'robotics-engineering-backend.ts'],
   ['node', 'robotics-hardware.ts'],
   ['node', 'robotics-serial.ts'],
   ['browser', 'robotics-widget.tsx'],
   ['browser', 'robotics-agent-panel.tsx'],
+  ['browser', 'robotics-engineering.tsx'],
+  ['browser', 'robotics-datasheets.tsx'],
+  ['browser', 'robotics-engineering.css'],
   ['browser', 'robotics-shell.tsx'],
   ['browser', 'robotics-documents.ts'],
   ['browser', 'robotics-document-save.ts'],
