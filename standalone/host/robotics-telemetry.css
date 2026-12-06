@@ -1,0 +1,52 @@
+.rw-test fieldset {
+  min-inline-size: 0;
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--rw-border-subtle, var(--theia-contrastBorder));
+  border-radius: 6px;
+}
+
+.rw-test label {
+  display: block;
+  margin-block: 8px;
+}
+
+.rw-test button {
+  margin: 4px 4px 4px 0;
+}
+
+.rw-test pre {
+  box-sizing: border-box;
+  max-block-size: 16rem;
+  padding: 8px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--rw-text-primary, var(--theia-foreground));
+  background: var(--rw-surface-elevated, var(--theia-editor-background));
+}
+
+.rw-test table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-block: 8px;
+}
+
+.rw-test caption,
+.rw-test th,
+.rw-test td {
+  padding: 4px;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.rw-test :is(th, td) {
+  border-block-end: 1px solid var(--rw-border-subtle, var(--theia-contrastBorder));
+}
+
+.rw-test pre:focus-visible {
+  outline: 2px solid var(--rw-focus-ring, Highlight);
+  outline-offset: 2px;
+}
