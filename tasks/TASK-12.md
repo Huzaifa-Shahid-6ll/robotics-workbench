@@ -145,3 +145,11 @@ read-only `SoftwareLicensingProduct` query for ESU names and descriptions found
 establish an ESU entitlement for this machine. [Microsoft lifecycle](https://learn.microsoft.com/en-us/lifecycle/products/windows-10-enterprise-and-education) · [Microsoft ESU verification](https://learn.microsoft.com/en-us/windows/whats-new/enable-extended-security-updates)
 
 TASK-12 remains blocked on the supported-host gate and TASK-11 manual acceptance.
+
+The `6776927` Windows CI candidate passed 450 software tests and VSIX inspection.
+The downloaded archive matched SHA-256
+`e0495ecc91f9e7c957765c187735439d2e3605c619ce7c7080f25a9858318702`.
+The isolated install succeeded. The first installed-host run timed out while
+observing language-service shutdown. A retry of `node scripts/test-host.mjs --packaged`
+with that same installed VSIX passed the trusted and restricted checks and observed
+companion exit in each. [Windows CI run](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/runs/47618980960)
