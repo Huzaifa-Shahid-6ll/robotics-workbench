@@ -15,6 +15,8 @@ import { RoboticsEngineeringService, roboticsEngineeringPath } from '../common/r
 import { RoboticsEngineeringBackend } from './robotics-engineering-backend';
 
 type EngineeringContract = 'cad' | 'kicad' | 'sheet' | 'excerpt';
+type RecoveryContract = 'snapshot' | 'diagnosticPreview' | 'diagnosticExport';
+const recoveryMethods = new Set(['recovery.inspect', 'project.export', 'project.restore', 'diagnostics.preview', 'diagnostics.export']);
 
 type Companion = {
   start(): Promise<Extract<RoboticsStatus, { state: 'ready' }>>;
@@ -65,6 +67,7 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
     validate: (value: unknown) => value is BoundManifest;
     isReceipt: (value: unknown) => value is HardwareReceipt;
     engineering: Record<EngineeringContract, (value: unknown) => boolean>;
+    recovery: Record<RecoveryContract, (value: unknown) => boolean>;
   };
   private stopped = false;
 
@@ -89,10 +92,8 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
   }
 
   async projectBinding(): Promise<{ projectRoot: string; dataRoot: string; manifest: BoundManifest }> {
-    if ((await this.connect()).state !== 'ready' || !this.binding) throw new Error('No managed Workbench project is connected.');
-    const { projectRoot, dataRoot, projectId, validate } = this.binding;
-    if (realpathSync(projectRoot) !== projectRoot) throw new Error('Managed project path changed. Reopen it explicitly.');
-    if (realpathSync(dataRoot) !== dataRoot) throw new Error('Managed data path changed. Reopen it explicitly.');
+    await this.connect();
+    const { projectRoot, dataRoot, projectId, validate } = this.requireActiveBinding();
     const manifest = this.readManifest(projectRoot, validate);
     if (manifest.projectId !== projectId) throw new Error('Managed project identity changed. Reopen it explicitly.');
     return { projectRoot, dataRoot, manifest };
@@ -100,8 +101,32 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
 
   async requestProject(method: string, params: Record<string, unknown>, expectedProjectRevision?: number, requestId: string = randomUUID()): Promise<unknown> {
     const { manifest } = await this.projectBinding();
+    return this.sendProjectRequest(manifest.projectId, method, params, expectedProjectRevision, requestId);
+  }
+
+  retainedProjectBinding(): { projectRoot: string; dataRoot: string; projectId: string } {
+    const { projectRoot, dataRoot, projectId } = this.requireActiveBinding();
+    return { projectRoot, dataRoot, projectId };
+  }
+
+  requestRecovery(projectId: string, method: string, params: Record<string, unknown>, expectedProjectRevision?: number, requestId: string = randomUUID()): Promise<unknown> {
+    if (!recoveryMethods.has(method) || this.retainedProjectBinding().projectId !== projectId) {
+      throw new Error('Recovery request is outside the bound Workbench project.');
+    }
+    return this.sendProjectRequest(projectId, method, params, expectedProjectRevision, requestId);
+  }
+
+  private requireActiveBinding(): NonNullable<RoboticsBackend['binding']> {
+    if (this.current.state !== 'ready' || !this.binding) throw new Error('No managed Workbench project is connected.');
+    const { projectRoot, dataRoot } = this.binding;
+    if (realpathSync(projectRoot) !== projectRoot) throw new Error('Managed project path changed. Reopen it explicitly.');
+    if (realpathSync(dataRoot) !== dataRoot) throw new Error('Managed data path changed. Reopen it explicitly.');
+    return this.binding;
+  }
+
+  private sendProjectRequest(projectId: string, method: string, params: Record<string, unknown>, expectedProjectRevision: number | undefined, requestId: string): Promise<unknown> {
     if (!this.companion || this.current.state !== 'ready') throw new Error('Companion disconnected. Inspect retained operations before retrying.');
-    return this.companion.requestProject({ schemaVersion: 1, requestId, projectId: manifest.projectId, method, params,
+    return this.companion.requestProject({ schemaVersion: 1, requestId, projectId, method, params,
       ...(expectedProjectRevision === undefined ? {} : { expectedProjectRevision }) });
   }
 
@@ -112,6 +137,10 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
 
   engineeringContract(kind: EngineeringContract, value: unknown): boolean {
     return this.binding?.engineering[kind](value) ?? false;
+  }
+
+  recoveryContract(kind: RecoveryContract, value: unknown): boolean {
+    return this.binding?.recovery[kind]?.(value) ?? false;
   }
 
   get cadConfigured(): boolean {
@@ -126,8 +155,10 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
           ![RWB_SPIKE_CLIENT, RWB_SPIKE_COMPANION, RWB_SPIKE_NODE].every(isAbsolute)) {
         throw new Error('Missing standalone companion paths.');
       }
-      const { CompanionClient, isManifest, isOperationReceipt, isCadSnapshot, isKicadSnapshot, isKicadPreview, isDocumentExcerpt } =
-        createRequire(RWB_SPIKE_CLIENT)(RWB_SPIKE_CLIENT);
+      const {
+        CompanionClient, isManifest, isOperationReceipt, isCadSnapshot, isKicadSnapshot, isKicadPreview, isDocumentExcerpt,
+        isRecoverySnapshot, isDiagnosticPreview, isDiagnosticExportResult,
+      } = createRequire(RWB_SPIKE_CLIENT)(RWB_SPIKE_CLIENT);
       const mode: RoboticsAuthorityMode = this.managedHardware ? 'standalone-shared' : 'standalone-observation';
       let project;
       if (this.managedHardware) {
@@ -159,6 +190,7 @@ export class RoboticsBackend implements BackendApplicationContribution, Robotics
         this.binding = {
           projectRoot, dataRoot: project.dataRoot, projectId: manifest.projectId, validate: isManifest, isReceipt: isOperationReceipt,
           engineering: { cad: isCadSnapshot, kicad: isKicadSnapshot, sheet: isKicadPreview, excerpt: isDocumentExcerpt },
+          recovery: { snapshot: isRecoverySnapshot, diagnosticPreview: isDiagnosticPreview, diagnosticExport: isDiagnosticExportResult },
         };
       }
       const companion: Companion = new CompanionClient(

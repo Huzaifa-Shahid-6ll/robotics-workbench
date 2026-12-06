@@ -34,6 +34,8 @@ await build({
       export { isCadSnapshot } from './packages/contracts/src/cad';
       export { isKicadSnapshot, isKicadPreview } from './packages/contracts/src/kicad';
       export { isDocumentExcerpt } from './packages/contracts/src/documents';
+      export { isRecoverySnapshot } from './packages/contracts/src/recovery';
+      export { isDiagnosticPreview, isDiagnosticExportResult } from './packages/contracts/src/diagnostics';
     `,
     resolveDir: root,
     sourcefile: 'standalone-companion-client.ts',
