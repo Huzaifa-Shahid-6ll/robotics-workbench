@@ -153,3 +153,13 @@ The isolated install succeeded. The first installed-host run timed out while
 observing language-service shutdown. A retry of `node scripts/test-host.mjs --packaged`
 with that same installed VSIX passed the trusted and restricted checks and observed
 companion exit in each. [Windows CI run](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/runs/47618980960)
+
+The subsequent `6a65d50` Windows CI candidate also passed 450 tests and the
+295-file VSIX inspection. Its archive matched SHA-256
+`0025806893de1dddb902ae4d82011ff3e3a7b3f1ce16644ae0be122278cb2e52`.
+Six installed assets were compared directly with the hosted archive, including
+the CAD runner whose checkout line endings differed locally. All 261 files in
+the installed Windows runtime inventory matched. The first isolated host run
+lacked the copied CAD test fixture. After restoring it, both trusted and
+restricted host checks passed and no companion process remained.
+[Windows CI run](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/runs/47624815108)
