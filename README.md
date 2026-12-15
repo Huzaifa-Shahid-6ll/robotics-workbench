@@ -1,49 +1,79 @@
+<div align="center">
+
 # Robotics Workbench
 
-![Robotics Workbench banner showing the sketch, compile, and recording workflow](docs/assets/workbench-hero.svg)
+**Build an Arduino sketch, inspect its wiring, and compare recorded runs inside VS Code.**
 
-**A local VS Code workbench for Arduino projects, from the sketch to the recorded evidence.**
+[![Windows CI](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/workflows/ci.yml)
+[![Preview v0.1.0](https://img.shields.io/badge/preview-v0.1.0-087c73)](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/releases/tag/v0.1.0)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-28659d)](docs/quickstart.md)
+[![License MIT](https://img.shields.io/badge/license-MIT-486787)](LICENSE)
 
-[![Windows preview](https://img.shields.io/badge/Windows_x64-Preview-2878bc)](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/releases/tag/v0.1.0)
-[![Windows checks](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/actions/workflows/ci.yml)
-[![MIT license](https://img.shields.io/badge/License-MIT-2b8a68)](LICENSE)
+[**Download the VSIX**](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/releases/tag/v0.1.0) · [Quickstart](docs/quickstart.md) · [Watch the demo](https://huzaifa-shahid-6ll.github.io/robotics-workbench/assets/compare-runs.mp4) · [Documentation](https://huzaifa-shahid-6ll.github.io/robotics-workbench/) · [Roadmap](ROADMAP.md)
 
-[Quickstart](docs/quickstart.md) · [Documentation](https://huzaifa-shahid-6ll.github.io/robotics-workbench/) · [Releases](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/releases) · [Discussions](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/discussions) · [Roadmap](ROADMAP.md)
+</div>
 
-## Start with an existing sketch
+![A sketch becomes a recorded build. Two example traces stop at a gap in the serial recording and resume when samples return.](docs/assets/bench-trace.svg)
 
-1. Download the Windows VSIX and its checksum from the [preview release](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/releases/tag/v0.1.0).
-2. In VS Code, run **Extensions: Install from VSIX…** and select the file.
-3. Open the folder with your Arduino sketch. Run **Robotics: Import Existing Sketch**, then **Robotics: Check Tools**.
-4. Run **Robotics: Compile**. You can edit and compile with the installed toolchain while the board is disconnected.
+Open an existing sketch without moving its `.ino`, `.h` or `.cpp` files. Robotics Workbench adds a `workbench.json` manifest and keeps build records, source hashes and serial captures outside your source folder. You can compile with the board disconnected and come back later to inspect what ran.
 
-The Windows x64 preview uses local Node 24.18.0 and was tested with VS Code 1.144.0. See the [quickstart](docs/quickstart.md) for the Arduino CLI, board support, and the separate upload confirmation.
+> [!NOTE]
+> **v0.1.0 is a Windows x64 preview for VS Code.** The [standalone desktop app](standalone/README.md) is experimental. The [release checklist](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/issues/21) tracks both paths.
 
-## Inside the workbench
+## First compile
 
-![Synthetic Workbench fixture showing intended wiring, logical pin labels, and the selected component inspector](docs/assets/wiring-demo.png)
+Use a local Windows folder, VS Code 1.144.0 and Node.js 24.18.0. For the tested Uno setup, install Arduino CLI 1.5.1 and Arduino AVR Boards 1.8.8. You can start without a provider account or a connected board.
 
-*Intended wiring with a synthetic distance-sensor fixture. The connection table offers the same editing path by keyboard.*
+1. Download the [VSIX and SHA-256 file](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/releases/tag/v0.1.0). In PowerShell, compare the hash below with the downloaded checksum.
+   ```powershell
+   Get-FileHash .\robotics-workbench-0.1.0.vsix -Algorithm SHA256
+   ```
+2. In the VS Code Command Palette, run **Extensions: Install from VSIX…** and select the file.
+3. Open your sketch folder. Grant Workspace Trust only to a project you trust. Run **Robotics: Import Existing Sketch** and choose the compiler target.
+4. Run **Robotics: Check Tools**, then **Robotics: Compile**. Review the save prompt and open **Problems** for compiler diagnostics.
 
-| Workflow | What you can do |
-| --- | --- |
-| **Sketch and build** | Keep ordinary Arduino files, compile a saved snapshot, and see current diagnostics in VS Code. |
-| **Agent and review** | Use local Codex or OpenCode, inspect supplied context, and compare source changes in a native diff. |
-| **Wire and document** | Manage parts and intended connections, cite an exact document version, and hand off to KiCad or scripted CAD. |
-| **Record and compare** | Retain raw serial data, inspect gaps and clock bases, compare runs, and recover interrupted operations. |
+If a tool is missing, check the [executable paths and troubleshooting guide](docs/personal-installation-and-troubleshooting.md). The extension runs on a local Windows host. Remote, WSL, container and web sessions are outside the preview.
+
+## Look inside a recording
+
+[![Video preview of two synthetic runs with a gap in the recorded samples. Open the 14-second MP4.](docs/assets/compare-preview.png)](https://huzaifa-shahid-6ll.github.io/robotics-workbench/assets/compare-runs.mp4)
+
+**[Watch the 14-second demo](https://huzaifa-shahid-6ll.github.io/robotics-workbench/assets/compare-runs.mp4)** · [MP4 file](docs/assets/compare-runs.mp4) · [Full comparison screenshot](docs/assets/telemetry-demo.png)
+
+The demo uses synthetic data in the extension’s telemetry view. Open **Runs & comparison**, isolate the candidate’s power channel, then expand the sample table. The break in the trace marks missing data. The two runs use different procedure versions, so the comparison can't establish an improvement.
 
 <details>
-<summary>See a synthetic experiment comparison</summary>
+<summary><strong>Explore the wiring editor</strong></summary>
 
-![Synthetic run comparison showing two measurements with separate axes, distinct series patterns, and a gap in the samples](docs/assets/telemetry-demo.png)
+![Three synthetic components connected by a shared bus, with the front range module selected in the inspector](docs/assets/wiring-demo.png)
 
-The plot labels its clock, units, and patterns. Exact sample tables and the recorded run identities are available below the chart.
+Select a component on the canvas or use the keyboard-accessible connection table. The diagram records intended connections. Check the physical assembly separately.
 
 </details>
 
-## Build from source
+## What you can do
 
-From a local Windows x64 checkout with Node 24.18.0 and npm 11:
+| Workflow | What the workbench keeps |
+| --- | --- |
+| **Edit and review** | Inspect context sent to Codex or OpenCode. Compare proposed changes with the current editor before applying them. |
+| **Compile and upload** | Inspect diagnostics for saved source. Select an observed device and confirm the exact build artifact before upload. The tested upload target is `arduino:avr:uno`. |
+| **Record and compare** | Retain raw serial bytes, timestamps and gaps. Review parsed intervals and compare runs without changing the original capture. |
+| **Document a design** | Link parts to specific document versions. Open schematics in KiCad or hand off scripted CAD with the inputs used for export. |
+| **Recover work** | Inspect interrupted operations, export a project backup and restore it to an empty directory. [Recovery guide](docs/workbench-guide.md) |
+
+> [!IMPORTANT]
+> Compiling never uploads. Opening a serial port can reset an Uno. An upload receipt records the uploader's result. Verify physical behavior separately. If an upload outcome is unknown, inspect the retained evidence before deciding what to do next.
+
+## How it fits together
+
+The VS Code extension owns editor actions and views. A local Node companion coordinates tools, device access and operational records. Ordinary files remain editable outside the workbench. Codex, OpenCode, KiCad and scripted CAD are optional. Providers use their own sign-in and may send selected context to their services.
+
+[Architecture](docs/system-architecture.md) · [Source map](docs/repository-and-module-map.md) · [Data boundaries](docs/security-and-data-boundaries.md) · [Verification scope](verification/README.md)
+
+<details>
+<summary><strong>Build from source on Windows</strong></summary>
+
+From the repository root with Node.js 24.18.0 and npm 11, run the following in PowerShell.
 
 ```powershell
 npm ci --ignore-scripts
@@ -52,10 +82,16 @@ npm test
 npm run launch
 ```
 
-The last command opens an Extension Development Host. See the [contributor guide](CONTRIBUTING.md) for packaging and verification, the [architecture map](docs/repository-and-module-map.md) for the source layout, or the [workbench guide](docs/workbench-guide.md) for full operator notes.
+The last command opens an Extension Development Host. Use **Robotics: Check Tools** in a trusted folder. See [CONTRIBUTING.md](CONTRIBUTING.md) for native tests and [the workbench guide](docs/workbench-guide.md) for packaging.
 
-## Preview scope
+</details>
 
-The build, upload, and physical observation are separate records. Uploads require an explicit device and exact artifact. Current live provider, physical hardware, and full native accessibility acceptance remain open. [UI coverage](ui-work/2026-11-07-ui-pass/screen-coverage.json) · [Public verification scope](verification/README.md)
+## Contribute
 
-Report a reproducible problem in [Issues](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/issues/new/choose), ask a usage question in [Discussions](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/discussions), or report a vulnerability privately through [Security](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/security/advisories/new).
+Pick a task from the [next preview milestone](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/milestone/1), [report a bug](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/issues/new/choose) or [start a discussion](https://github.com/Huzaifa-Shahid-6ll/robotics-workbench/discussions). Use the [private reporting process](SECURITY.md) for security concerns. Remove credentials, personal paths and hardware identifiers from shared logs.
+
+[Contributor guide](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [Citation](CITATION.cff)
+
+## License
+
+Robotics Workbench is available under the [MIT License](LICENSE). Third-party components retain their own licenses. See the [dependency notes](docs/dependencies-and-compatibility.md) and the notices bundled with the VSIX.
